@@ -361,3 +361,6 @@ input.text:focus { border-color: var(--accent); }
 /* ---------- Empty the bin ---------- */
 .trk.chk .box { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--line2); flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #fff; }
 .trk.chk.on .box { background: var(--grad); border-color: transparent; }
+
+.achrow.dream .ic { background: linear-gradient(135deg, #8b6cff44, #ff4d8d33); filter: none; opacity: 1; box-shadow: 0 0 0 1px #8b6cff66 inset; }
+.achrow.dream b { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }

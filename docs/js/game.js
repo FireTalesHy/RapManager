@@ -146,7 +146,7 @@ function newGame(labelName, diff) {
     label: { name: labelName || "Mon Label", cash, rep: 8, studio: 0 },
     w: {}, gen: [], roster: [], releases: [], npc: [], news: [], cashHist: [cash],
     lastIncome: 0, lastCost: 0, stats: { releases: 0, certs: 0, n1: 0, bestRank: 999, totalSales: 0 },
-    objectives: {}, yearStats: {}, yearBest: null, palmares: [],
+    objectives: {}, ach: {}, yearStats: {}, yearBest: null, palmares: [],
     settings: { realistic: true }, tut: { step: 0, done: false }, ranks: {}, prevRanks: {}, scoutRefresh: 0
   };
   for (let i = 0; i < 10; i++) addGen(makeRookie());
@@ -530,7 +530,18 @@ function evalCond(c) {
     case "roster": return { done: ro.length >= c.count, p: clamp(ro.length / c.count, 0, 1), txt: `${ro.length}/${c.count}` };
     case "cash": return { done: S.label.cash >= c.amount, p: clamp(S.label.cash / c.amount, 0, 1), txt: `${fmtE(Math.max(0, S.label.cash))} / ${fmtE(c.amount)}` };
     case "rep": return { done: S.label.rep >= c.value, p: clamp(S.label.rep / c.value, 0, 1), txt: `${Math.round(S.label.rep)}/${c.value}` };
-    case "viral": { const n = S.releases.filter(r => r.viral).length; return { done: n >= c.count, p: clamp(n / c.count, 0, 1), txt: `${n}/${c.count}` }; }
+    case "together": {
+      const ids = c.artists || []; const have = ids.filter(id => ro.includes(id));
+      return { done: have.length === ids.length && ids.length > 0, p: ids.length ? have.length / ids.length : 0, txt: `${have.length}/${ids.length} signés : ${ids.map(id => (ro.includes(id) ? "✓ " : "· ") + (A(id) ? A(id).name : id)).join("  ")}` };
+    }
+    case "feat": {
+      const [x, y] = c.artists || [];
+      const kinds = c.kind === "any" || !c.kind ? null : ({ project: ["ep", "album"], single: ["single"], album: ["album"], ep: ["ep"] }[c.kind] || [c.kind]);
+      const ok = S.releases.some(r => r.owner === "me" && r.feat && (!kinds || kinds.includes(r.type)) && ((r.aid === x && r.feat === y) || (r.aid === y && r.feat === x)));
+      const both = ro.includes(x) && ro.includes(y);
+      return { done: ok, p: ok ? 1 : both ? 0.5 : (ro.includes(x) || ro.includes(y)) ? 0.25 : 0, txt: ok ? "Sorti" : both ? "Les deux sont signés : lance le feat !" : `Signe ${A(x) ? A(x).name : x} et ${A(y) ? A(y).name : y}` };
+    }
+    case "viral": { const n = S.releases.filter(r => r.viral && matchArtist(c.artist, r.aid)).length; return { done: n >= c.count, p: clamp(n / c.count, 0, 1), txt: `${n}/${c.count}` }; }
     case "ovr": { const ids = ro.filter(id => matchArtist(c.artist, id)); const best = ids.length ? Math.max(...ids.map(ovr)) : 0; return { done: best >= c.value, p: clamp(best / c.value, 0, 1), txt: `Meilleure note : ${best}` }; }
     case "upgrades": { const rs = S.roster.filter(r => matchArtist(c.artist, r.id)); const best = rs.length ? Math.max(...rs.map(r => UPGRADES.filter(u => upLvl(r, u.k) >= UP_MAX).length)) : 0; return { done: best >= c.count, p: clamp(best / c.count, 0, 1), txt: `${best}/${c.count} au max` }; }
     case "year": return { done: curYear() >= c.year, p: clamp((curYear() - START_YEAR) / Math.max(1, c.year - START_YEAR), 0, 1), txt: `${curYear()}/${c.year}` };
@@ -546,12 +557,14 @@ function checkAchievements() {
   let got = false;
   ACH().forEach(a => {
     if (S.ach[a.id] !== undefined) return;
+    if (a.requires && S.ach[a.requires] === undefined) return;
     let res; try { res = evalCond(a.when); } catch (e) { return; }
     if (res.done) {
       S.ach[a.id] = S.week; got = true;
       if (a.reward) S.label.cash += a.reward;
       news(a.icon || "🏆", `Succès débloqué : ${a.title}${a.reward ? ` (+${fmtE(a.reward)})` : ""}`);
       modalQueue.push({ type: "ach", id: a.id });
+      ACH().filter(x => x.requires === a.id).forEach(x => modalQueue.push({ type: "achreveal", id: x.id }));
     }
   });
   if (got && !nextWeek.running) setTimeout(flushModals, 450);
@@ -562,9 +575,10 @@ function achHtml() {
     <div class="meter" style="margin:10px 0 6px"><i style="width:${list.length ? n / list.length * 100 : 0}%"></i></div>
     ${list.map(a => {
       const done = S.ach && S.ach[a.id] !== undefined;
+      if (!done && a.requires && (S.ach || {})[a.requires] === undefined) { const pre = ACH().find(x => x.id === a.requires); return `<div class="achrow locked dream"><div class="ic">🔒</div><div class="ut"><b>${a.dream ? "Succès rêve" : "Succès verrouillé"}</b><small>Débloque « ${esc(pre ? pre.title : a.requires)} » pour le révéler.</small></div></div>`; }
       if (!done && a.secret) return `<div class="achrow locked"><div class="ic">❔</div><div class="ut"><b>Succès secret</b><small>Continue à jouer pour le découvrir.</small></div></div>`;
       const r = done ? null : evalCond(a.when);
-      return `<div class="achrow ${done ? "done" : ""}"><div class="ic">${a.icon || "🏆"}</div><div class="ut"><b>${esc(a.title)}</b><small>${esc(a.desc || "")}</small>
+      return `<div class="achrow ${done ? "done" : ""} ${a.dream ? "dream" : ""}"><div class="ic">${a.icon || "🏆"}</div><div class="ut"><b>${a.dream ? "✨ " : ""}${esc(a.title)}</b><small>${esc(a.desc || "")}</small>
         ${done ? `<span class="tag green">Débloqué · ${dateLbl(S.ach[a.id])}</span>` : `<div class="meter sm"><i style="width:${r.p * 100}%"></i></div><small class="pg">${esc(r.txt)}</small>`}</div>
         ${a.reward ? `<span class="rw ${done ? "ok" : ""}">${fmtE(a.reward)}</span>` : ""}</div>`;
     }).join("")}`;
@@ -952,6 +966,12 @@ function flushModals() {
     openSheet(`<div class="center"><div class="tag gold" style="margin-bottom:10px">SUCCÈS DÉBLOQUÉ</div><div style="font-size:60px;line-height:1.1">${a.icon || "🏆"}</div>
       <h2>${esc(a.title)}</h2><p class="muted">${esc(a.desc || "")}</p>${a.reward ? `<p class="up" style="font-weight:800;font-size:18px">+${fmtE(a.reward)}</p>` : ""}
       <div class="row-btns"><button class="btn" data-act="achlist">Voir tous les succès</button><button class="btn pri" data-act="closesheet">Stylé</button></div></div>`);
+  } else if (m.type === "achreveal") {
+    const a = ACH().find(x => x.id === m.id); if (!a) return flushModals();
+    SFX.play("level-up"); confetti();
+    openSheet(`<div class="center dreamreveal"><div class="tag pink" style="margin-bottom:10px">${a.dream ? "✨ SUCCÈS RÊVE RÉVÉLÉ" : "NOUVEAU SUCCÈS"}</div><div style="font-size:60px;line-height:1.1">${a.icon || "🌙"}</div>
+      <h2>${esc(a.title)}</h2><p class="muted">${esc(a.desc || "")}</p>${a.reward ? `<p class="up" style="font-weight:800;font-size:18px">Récompense : ${fmtE(a.reward)}</p>` : ""}
+      <div class="row-btns"><button class="btn" data-act="achlist">Voir les succès</button><button class="btn pri" data-act="closesheet">Let's go</button></div></div>`);
   } else if (m.type === "bankrupt") {
     if (S.label.cash >= -50000) return flushModals();
     SFX.play("error-soft-thud");

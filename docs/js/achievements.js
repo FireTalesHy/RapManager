@@ -8,6 +8,9 @@
      desc    ce qu'il faut faire
      reward  prime en € quand il est débloqué (0 = aucune)
      secret  true = caché tant qu'il n'est pas débloqué (facultatif)
+     requires id d'un autre succès : celui-ci reste verrouillé et caché
+              jusqu'à ce que l'autre soit débloqué (facultatif)
+     dream   true = affiché comme « succès rêve » (facultatif)
      when    la condition (voir les types ci-dessous)
 
    Types de conditions (champ "type") :
@@ -25,7 +28,11 @@
      roster       taille du roster              { type:"roster", count:5 }
      cash         trésorerie                    { type:"cash", amount:1000000 }
      rep          réputation du label           { type:"rep", value:80 }
-     viral        nombre de singles viraux      { type:"viral", count:3 }
+     viral        nombre de singles viraux      { type:"viral", count:3, artist?:"id" }
+     together     plusieurs artistes signés en même temps
+                  { type:"together", artists:["tkkf","d4lynn","gu1th4r"] }
+     feat         une sortie A feat. B (ou B feat. A)
+                  { type:"feat", artists:["luther","laylow"], kind:"single"|"project"|"any" }
      ovr          note globale d'un artiste     { type:"ovr", value:90, artist?:"id" }
      upgrades     améliorations au max (niv. 5) { type:"upgrades", count:6, artist?:"id" }
      year         atteindre une année de jeu    { type:"year", year:2030 }
@@ -69,6 +76,32 @@ window.ACHIEVEMENTS = [
     when: { type: "projects", artist: "jul", kind: "project", count: 3 } },
   { id: "maxed", icon: "🧬", title: "Produit fini", desc: "Monter toutes les améliorations d'un artiste au niveau max.", reward: 120000,
     when: { type: "upgrades", count: 6 } },
+
+  // ---------- La nouvelle vague : TKKF, Gu1th4r, D4lynn ----------
+  { id: "tkkf_sign", icon: "⚡", title: "Rage contrôlée", desc: "Signer TKKF.", reward: 15000,
+    when: { type: "sign", artist: "tkkf" } },
+  { id: "tkkf_viral", icon: "🌀", title: "Pogo général", desc: "Faire un single viral avec TKKF.", reward: 60000,
+    when: { type: "viral", artist: "tkkf", count: 1 } },
+  { id: "tkkf_top50", icon: "📈", title: "TKKF dans le game", desc: "Emmener TKKF dans le top 50 live.", reward: 120000,
+    when: { type: "rank", artist: "tkkf", rank: 50 } },
+  { id: "guitar_sign", icon: "🎸", title: "Corde sensible", desc: "Signer Gu1th4r.", reward: 15000,
+    when: { type: "sign", artist: "gu1th4r" } },
+  { id: "guitar_hero", icon: "🤘", title: "Guitar hero", desc: "Monter la note globale de Gu1th4r à 75.", reward: 100000,
+    when: { type: "ovr", artist: "gu1th4r", value: 75 } },
+  { id: "guitar_etb", icon: "🗑️", title: "Gu1th4r vide son disque dur", desc: "Sortir un Empty the bin de Gu1th4r.", reward: 25000,
+    when: { type: "projects", artist: "gu1th4r", kind: "etb", count: 1 } },
+  { id: "dalynn_sign", icon: "💗", title: "Signal D4lynn", desc: "Signer D4lynn.", reward: 15000,
+    when: { type: "sign", artist: "d4lynn" } },
+  { id: "dalynn_gold", icon: "📀", title: "D4lynn certifiée", desc: "Un single de D4lynn certifié Or.", reward: 120000,
+    when: { type: "cert", level: "or", kind: "single", artist: "d4lynn" } },
+  { id: "dalynn_album", icon: "💿", title: "Premier album de D4lynn", desc: "Sortir un album de D4lynn.", reward: 50000,
+    when: { type: "projects", artist: "d4lynn", kind: "album", count: 1 } },
+  { id: "new_wave", icon: "🌊", title: "La nouvelle vague", desc: "Avoir TKKF, Gu1th4r et D4lynn signés en même temps.", reward: 200000,
+    when: { type: "together", artists: ["tkkf", "gu1th4r", "d4lynn"] } },
+  // Succès rêve : révélé quand la nouvelle vague est réunie
+  { id: "dream_luther_laylow", icon: "🌙", title: "Le rêve", desc: "Sortir un single Luther feat. Laylow (ou Laylow feat. Luther).", reward: 1500000,
+    requires: "new_wave", dream: true,
+    when: { type: "feat", artists: ["luther", "laylow"], kind: "single" } },
 
   // ---------- Business ----------
   { id: "millionaire", icon: "💰", title: "Millionnaire", desc: "Avoir 1 M€ en trésorerie.", reward: 0,
