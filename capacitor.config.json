@@ -1,0 +1,6 @@
+{
+  "appId": "com.rapmanager.game",
+  "appName": "Rap Manager",
+  "webDir": "docs",
+  "android": { "backgroundColor": "#0a0a0f" }
+}
