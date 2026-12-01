@@ -22,7 +22,7 @@
   const CLOTH = ["#1d1d24", "#e9e9ef", "#7c5cff", "#ff4d8d", "#20c997", "#ff8a3d", "#3d7bff", "#c0c0c8", "#a8323e", "#2b2b38", "#f5d142"];
 
   const HAIRC = { blond: "#e8c25a", brown: "#5a3a22", red: "#b5502e", grey: "#9a9aa2", pink: "#ff6fb1", green: "#4be38f", blue: "#5aa8ff", white: "#ecebe6", black: "#0d0d0d" };
-  const TOPS = { black: "#16161c", white: "#e9e9ef", red: "#c8323f", blue: "#3d7bff", green: "#20a36b", pink: "#ff4d8d", purple: "#7c5cff", orange: "#ff8a3d", yellow: "#f5d142", grey: "#8a8a96", camo: "#4b5a3a", navy: "#1f2a4a", brown: "#6b4a30", cream: "#e8dfcf", denim: "#4f6d8f", tan: "#8a6a4a" };
+  const TOPS = { black: "#16161c", white: "#e9e9ef", red: "#c8323f", blue: "#3d7bff", green: "#20a36b", pink: "#ff4d8d", purple: "#7c5cff", orange: "#ff8a3d", yellow: "#f5d142", grey: "#8a8a96", camo: "#4b5a3a", navy: "#1f2a4a", brown: "#6b4a30", cream: "#e8dfcf", denim: "#4f6d8f", tan: "#8a6a4a", gold: "#b8964a", silver: "#c9ccd3" };
 
   // Indices de look (data.js) :
   //  teint s0..s5 · cheveux short|fade|buzz|bald|cap|durag|locks|braids|afro|curly|slick|long|bun
@@ -49,14 +49,17 @@
     list.forEach(k => {
       if (/^s[0-5]$/.test(k)) L.skin = SKINS[+k[1]];
       else if (HAIRC[k]) L.hairColor = HAIRC[k];
-      else if (["short", "fade", "buzz", "bald", "cap", "durag", "locks", "braids", "afro", "curly", "slick", "long", "bun", "shaggy"].includes(k)) L.hair = k;
+      else if (["short", "fade", "buzz", "bald", "cap", "durag", "locks", "braids", "afro", "curly", "slick", "long", "bun", "shaggy", "mane"].includes(k)) L.hair = k;
       else if (["beard", "stubble", "goatee", "mustache"].includes(k)) L.beard = k;
       else if (k.startsWith("top-") && TOPS[k.slice(4)]) L.top = TOPS[k.slice(4)];
-      else if (k.startsWith("cap-") && TOPS[k.slice(4)]) L.capColor = TOPS[k.slice(4)];
+      else if (k.startsWith("cap-") && TOPS[k.slice(4)]) { L.capColor = TOPS[k.slice(4)]; L.capSet = true; }
       else if (k.startsWith("pants-") && TOPS[k.slice(6)]) L.pants = TOPS[k.slice(6)];
       else if (k.startsWith("shoes-") && TOPS[k.slice(6)]) L.shoes = TOPS[k.slice(6)];
       else if (k === "zip") L.zip = true;
       else if (k === "plaid") L.plaid = true;
+      else if (k === "veil") L.veil = true;
+      else if (k === "silver") L.chainColor = "#c9ccd3";
+      else if (k.startsWith("blindfold-") && TOPS[k.slice(10)]) L.blindfold = TOPS[k.slice(10)];
       else if (k === "mustache") L.beard = "mustache";
       else if (k.startsWith("mask-") && TOPS[k.slice(5)]) { L.mask = true; L.maskColor = TOPS[k.slice(5)]; }
       else if (k.startsWith("streaks-") && HAIRC[k.slice(8)]) L.streaks = HAIRC[k.slice(8)];
@@ -73,7 +76,7 @@
     });
     if (known && !h.has("chain")) L.chain = r() < 0.3;
     if (L.female) { L.beard = "none"; if (!["braids", "locks", "bun", "afro", "curly", "cap"].includes(L.hair)) L.hair = "long"; }
-    if (L.capColor === L.top) L.capColor = "#111";
+    if (L.capColor === L.top && !L.capSet) L.capColor = "#111";
     return L;
   }
 
@@ -95,11 +98,24 @@
       px(c, x, y - 1, m, 8, 9); px(c, x - 1, y + 2, m, 1, 5); px(c, x + 8, y + 2, m, 1, 5);
       px(c, x, y + 7, L.maskColor ? "#00000022" : "#3a3a46", 8, 1); px(c, x + 2, y, "#ffffff1a", 3, 1);
       if (L.maskColor) { [[1, 0], [5, 1], [2, 6], [6, 5], [3, 7], [0, 4], [7, 2]].forEach(([a, b]) => px(c, x + a, y + b, "#00000030", 1, 1)); }
-      px(c, x + 1, y + 3, sk, 6, 2);
-      if (eyes === "closed") { px(c, x + 1, y + 4, sh, 2, 1); px(c, x + 5, y + 4, sh, 2, 1); }
-      else if (L.maskColor) { px(c, x + 2, y + 3, "#120c0a", 1, 2); px(c, x + 5, y + 3, "#120c0a", 1, 2); px(c, x + 1, y + 3, "#3a2a20", 2, 1); px(c, x + 5, y + 3, "#3a2a20", 2, 1); }
-      else { px(c, x + 1, y + 3, "#ece8e0", 2, 2); px(c, x + 5, y + 3, "#ece8e0", 2, 2); px(c, x + 2, y + 3, "#120c0a", 1, 2); px(c, x + 6, y + 3, "#120c0a", 1, 2); }
-      if (L.hood) { px(c, x - 1, y - 1, L.top, 10, 1); }
+      const metal = L.maskColor === TOPS.gold || L.maskColor === TOPS.silver;
+      if (L.veil) {
+        // visage entièrement couvert (tissu)
+        px(c, x + 1, y + 3, "#00000026", 6, 1); px(c, x + 3, y + 5, "#00000020", 2, 2);
+      } else if (metal) {
+        // masque métallique : reflets, trous des yeux sombres, grille de bouche
+        px(c, x + 1, y + 1, "#ffffff40", 1, 4); px(c, x + 6, y + 2, "#ffffff26", 1, 3); px(c, x + 3, y + 2, "#00000025", 2, 1);
+        px(c, x + 1, y + 3, "#120c0a", 2, 1); px(c, x + 5, y + 3, "#120c0a", 2, 1);
+        if (eyes !== "closed") { px(c, x + 2, y + 3, "#3a2f20", 1, 1); px(c, x + 5, y + 3, "#3a2f20", 1, 1); }
+        px(c, x + 2, y + 6, "#55503f", 4, 2); px(c, x + 3, y + 6, "#8a8470", 1, 1); px(c, x + 5, y + 7, "#8a8470", 1, 1);
+      } else {
+        px(c, x + 1, y + 3, sk, 6, 2);
+        if (eyes === "closed") { px(c, x + 1, y + 4, sh, 2, 1); px(c, x + 5, y + 4, sh, 2, 1); }
+        else if (L.maskColor) { px(c, x + 2, y + 3, "#120c0a", 1, 2); px(c, x + 5, y + 3, "#120c0a", 1, 2); px(c, x + 1, y + 3, "#3a2a20", 2, 1); px(c, x + 5, y + 3, "#3a2a20", 2, 1); }
+        else { px(c, x + 1, y + 3, "#ece8e0", 2, 2); px(c, x + 5, y + 3, "#ece8e0", 2, 2); px(c, x + 2, y + 3, "#120c0a", 1, 2); px(c, x + 6, y + 3, "#120c0a", 1, 2); }
+      }
+      if (L.hair === "cap") { px(c, x, y - 1, L.capColor, 8, 3); px(c, x + 6, y + 1, L.capColor, 4, 1); px(c, x + 2, y - 1, "#ffffff33", 2, 1); }
+      if (L.hood) { px(c, x - 1, y - 2, L.top, 10, 2); px(c, x - 2, y, L.top, 2, 9); px(c, x + 8, y, L.top, 2, 9); }
       return;
     }
     // cheveux
@@ -125,6 +141,11 @@
         px(c, x - 1, y + 2, hc, 1, 4); px(c, x + 8, y + 2, hc, 1, 4);
         if (L.streaks) { px(c, x + 1, y - 1, L.streaks, 1, 3); px(c, x + 4, y - 1, L.streaks, 1, 2); px(c, x + 6, y, L.streaks, 1, 3); px(c, x - 1, y + 3, L.streaks, 1, 2); }
         break;
+      case "mane":
+        px(c, x - 1, y - 2, hc, 10, 4); px(c, x + 1, y + 2, hc, 6, 1);
+        px(c, x - 2, y, hc, 2, 9); px(c, x + 8, y, hc, 2, 9); px(c, x - 1, y + 9, hc, 2, 1); px(c, x + 7, y + 9, hc, 2, 1);
+        for (let i = 0; i < 10; i += 2) px(c, x - 1 + i, y - 2, "#ffffff18", 1, 1);
+        break;
       case "bun": px(c, x, y, hc, 8, 2); px(c, x + 2, y - 3, hc, 4, 3); px(c, x - 1, y + 1, hc, 1, 3); px(c, x + 8, y + 1, hc, 1, 3); break;
       case "long": px(c, x, y - 1, hc, 8, 3); px(c, x - 1, y + 1, hc, 2, 9); px(c, x + 7, y + 1, hc, 2, 9); break;
     }
@@ -145,6 +166,7 @@
       else { px(c, x + 2, y + 4, "#ece8e0", 1, 1); px(c, x + 5, y + 4, "#ece8e0", 1, 1); px(c, x + 3, y + 4, "#120c0a", 1, 1); px(c, x + 6, y + 4, "#120c0a", 1, 1); }
       if (L.specs) { px(c, x + 1, y + 3, "#d8d8de", 3, 1); px(c, x + 5, y + 3, "#d8d8de", 2, 1); px(c, x + 4, y + 4, "#d8d8de", 1, 1); }
     }
+    if (L.blindfold) { px(c, x, y + 2, L.blindfold, 8, 3); px(c, x + 1, y + 3, "#ffffff30", 1, 1); px(c, x + 4, y + 2, "#ffffff30", 2, 1); px(c, x + 6, y + 4, "#ffffff30", 1, 1); }
     if (L.earring) px(c, x, y + 6, "#f5d142", 1, 1);
     // barbe / bouche
     if (L.bandana) { px(c, x + 1, y + 5, "#b3263a", 6, 3); px(c, x + 2, y + 6, "#ffffff40", 1, 1); px(c, x + 5, y + 7, "#ffffff40", 1, 1); return; }
@@ -168,7 +190,7 @@
     if (L.jacket) { px(c, x + 1, hy + 9, L.jacket, 3, 8); px(c, x + 8, hy + 9, L.jacket, 3, 8); px(c, x + 3, hy + 9, "#ffffff33", 1, 2); px(c, x + 8, hy + 9, "#ffffff33", 1, 2); }
     if (L.zip) px(c, x + 6, hy + 10, "#0c0c10", 1, 7);
     if (L.studs) { px(c, x + 1, y + 16, "#0c0c10", 10, 1); for (let i = 2; i < 11; i += 2) px(c, x + i, y + 16, "#cfd3da", 1, 1); }
-    if (L.chain) { px(c, x + 4, hy + 10, "#f5d142", 1, 1); px(c, x + 7, hy + 10, "#f5d142", 1, 1); px(c, x + 5, hy + 11, "#f5d142", 2, 1); px(c, x + 5, hy + 12, "#ffe680", 2, 1); }
+    if (L.chain) { const cc = L.chainColor || "#f5d142"; px(c, x + 4, hy + 10, cc, 1, 1); px(c, x + 7, hy + 10, cc, 1, 1); px(c, x + 5, hy + 11, cc, 2, 1); px(c, x + 5, hy + 12, L.chainColor ? "#eef0f4" : "#ffe680", 2, 1); }
     // bras
     const sk = L.skin[0];
     const t = L.jacket || L.top;
@@ -351,7 +373,7 @@
     if (L.plaid) { for (let i = 0; i < 12; i += 3) px(c, 2 + i, 12, "#00000040", 1, 4); px(c, 2, 14, "#00000033", 12, 1); }
     if (L.jacket) { px(c, 2, 12, L.jacket, 4, 4); px(c, 10, 12, L.jacket, 4, 4); }
     if (L.zip) px(c, 8, 13, "#0c0c10", 1, 3);
-    if (L.chain) { px(c, 6, 13, "#f5d142", 1, 1); px(c, 9, 13, "#f5d142", 1, 1); px(c, 7, 14, "#f5d142", 2, 1); }
+    if (L.chain) { const cc = L.chainColor || "#f5d142"; px(c, 6, 13, cc, 1, 1); px(c, 9, 13, cc, 1, 1); px(c, 7, 14, cc, 2, 1); }
   }
 
   // Boucle d'animation partagée (8 fps)
