@@ -227,7 +227,7 @@ window.RAPPERS_RAW = [
 "Realo|2021|Paris|Plugg|38|64|74|3|85|40|s4,durag,cap-black,top-white,chain",
 "Zinée|2021|Paris|Hyperpop|40|70|76|2|80|40|s1,f,long,black,top-purple",
 "Rad Cartier|2019|Paris|Hyperpop|30|66|72|3|75|40|s1,slick,specs,top-black",
-"Luther|2021|Paris|Plugg|42|74|72|2|75|40|s4,locks,goatee,top-purple,chain",
+"Luther|2021|Paris|Plugg|42|74|72|2|75|40|s0,hood,short,top-grey,zip,pants-black,shoes-black,studs",
 "Lean Chihiro|2019|Paris|Cloud|30|64|70|3|75|40|s2,long,top-purple,earring",
 "Jorrdee|2014|Lyon|Cloud|30|70|66|3|50|45|s1,short,stubble,hood,top-black",
 "Ash Kidd|2016|Lyon|Hyperpop|28|62|70|3|65|40|s1,short,blond,top-black,earring",

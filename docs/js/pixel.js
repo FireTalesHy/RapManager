@@ -28,7 +28,7 @@
   //  teint s0..s5 · cheveux short|fade|buzz|bald|cap|durag|locks|braids|afro|curly|slick|long|bun
   //  couleur blond|brown|red|grey|pink|green|blue|white · barbe beard|stubble|goatee
   //  glasses (lunettes noires) · specs (lunettes de vue) · mask (cagoule) · bandana · hood
-  //  chain · earring · top-<couleur> · cap-<couleur> · f (artiste féminine)
+  //  chain · earring · zip · studs · top-<c> · cap-<c> · pants-<c> · shoes-<c> · f (artiste féminine)
   function lookFor(name, hints) {
     const r = rng(hash(name));
     const list = (hints || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -53,6 +53,10 @@
       else if (["beard", "stubble", "goatee"].includes(k)) L.beard = k;
       else if (k.startsWith("top-") && TOPS[k.slice(4)]) L.top = TOPS[k.slice(4)];
       else if (k.startsWith("cap-") && TOPS[k.slice(4)]) L.capColor = TOPS[k.slice(4)];
+      else if (k.startsWith("pants-") && TOPS[k.slice(6)]) L.pants = TOPS[k.slice(6)];
+      else if (k.startsWith("shoes-") && TOPS[k.slice(6)]) L.shoes = TOPS[k.slice(6)];
+      else if (k === "zip") L.zip = true;
+      else if (k === "studs") L.studs = true;
       else if (k === "hood") L.hood = true;
       else if (k === "glasses") L.glasses = true;
       else if (k === "specs") L.specs = true;
@@ -144,6 +148,8 @@
     const t = L.top;
     px(c, x + 1, hy + 9, t, 10, 8);
     px(c, x + 1, hy + 9, "#ffffff18", 10, 1);
+    if (L.zip) px(c, x + 6, hy + 10, "#0c0c10", 1, 7);
+    if (L.studs) { px(c, x + 1, y + 16, "#0c0c10", 10, 1); for (let i = 2; i < 11; i += 2) px(c, x + i, y + 16, "#cfd3da", 1, 1); }
     if (L.chain) { px(c, x + 4, hy + 10, "#f5d142", 1, 1); px(c, x + 7, hy + 10, "#f5d142", 1, 1); px(c, x + 5, hy + 11, "#f5d142", 2, 1); px(c, x + 5, hy + 12, "#ffe680", 2, 1); }
     // bras
     const sk = L.skin[0];

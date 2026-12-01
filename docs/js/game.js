@@ -66,6 +66,22 @@ const upCost = (id, k, lvl) => { const u = UPGRADES.find(x => x.k === k); return
 const ovr = id => { const w = W(id); return Math.round(w.plume * 0.35 + w.hit * 0.35 + w.pop * 0.3); };
 const fatigue = r => 1 - upLvl(r, "cardio") * 0.12;
 
+// Singles : un type de sortie à part (un seul son, clip, push réseaux, chance de viral)
+const CLIPS = [
+  { n: "Pas de clip", c: 0, m: 1, h: 0 },
+  { n: "Clip simple", c: 6000, m: 1.2, h: 6 },
+  { n: "Gros clip", c: 35000, m: 1.5, h: 14 }
+];
+const PUSHES = [
+  { n: "Aucun", c: 0, m: 1, h: 0, d: "" },
+  { n: "TikTok", c: 5000, m: 1, h: 4, d: "Chance de buzz viral (×2,3)" },
+  { n: "Playlists & radio", c: 20000, m: 1.3, h: 4, d: "Effet sûr : +30 % de streams" }
+];
+const viralChance = id => clamp(0.18 + W(id).hit / 400, 0.18, 0.45);
+const TRACK_W = ["Nuit", "Bendo", "Zone", "Kichta", "Mélo", "Solo", "Vroum", "Paname", "Sans toi", "Tempête", "Rari", "Ciel", "Bimbo", "Loin", "Gang", "Miroir", "Flash", "Lumière", "Pétale", "Chrome", "Ice", "Sakura", "Matrix", "Drip", "Nuage", "Larmes", "Vibe", "Daron", "Tchoin", "Hors-série", "Comète", "Bolide", "Fantôme", "Néon", "Gelato", "Tunnel", "Cartel", "Salut", "Wesh", "Ninja"];
+const trackTitle = () => pickR(TRACK_W) + (Math.random() < 0.3 ? " " + pickR(["#2", "Remix", "Freestyle", "Interlude", "(Intro)", "Part. II"]) : "");
+const hasOut = r => r.rel.length > 0 || (r.singles && r.singles.length > 0);
+
 const STUDIO = [
   { n: "Home studio", fee: 1200, q: 0, cost: 0 },
   { n: "Studio Pro", fee: 3500, q: 6, cost: 120000 },
@@ -182,6 +198,7 @@ function acceptChance(id, off) {
 
 function signArtist(id, off, free) {
   const w = W(id);
+  S.everSigned = S.everSigned || []; if (!S.everSigned.includes(id)) S.everSigned.push(id);
   w.owner = "me";
   if (!free) { S.label.cash -= off.advance; S.label.rep = clamp(S.label.rep + w.pop / 30, 0, 100); }
   S.roster.push({
@@ -192,7 +209,8 @@ function signArtist(id, off, free) {
   });
 }
 
-function mkTrack(id, q) { return { q: Math.round(q), id: Math.random().toString(36).slice(2, 7) }; }
+function mkTrack(id, q) { return { q: Math.round(q), id: Math.random().toString(36).slice(2, 7), t: trackTitle() }; }
+const tTitle = t => t.t || (t.t = trackTitle());
 
 function trackQuality(r) {
   const a = A(r.id), w = W(r.id);
@@ -204,14 +222,14 @@ function projBase(pop) { return 90000 * Math.pow(pop / 100, 3.2) + 120; }
 function singleBase(pop) { return 5500000 * Math.pow(pop / 100, 2.4) + 4000; }
 const qMult = q => 0.45 + Math.pow(q / 100, 1.5) * 1.1;
 
-function createRelease({ owner, aid, type, q, promo = 0, feat = null, title }) {
+function createRelease({ owner, aid, type, q, promo = 0, feat = null, title, extra = 1, hypeBonus = 0 }) {
   const w = W(aid);
   const p = PROMOS[promo];
   let pop = w.pop;
   if (feat) pop = Math.min(100, pop + W(feat).pop * 0.18);
   const hM = 0.75 + w.hype / 100 * 0.6;
-  const fatigue = (S.week - w.lastRel) < 6 ? 0.75 : 1;
-  const mult = qMult(q) * hM * p.m * fatigue * rnd(0.82, 1.2);
+  const fatigue = type === "single" ? ((S.week - (w.lastSingle ?? -99)) < 3 ? 0.7 : 1) : ((S.week - w.lastRel) < 6 ? 0.75 : 1);
+  const mult = qMult(q) * hM * p.m * fatigue * extra * rnd(0.82, 1.2);
   let first, unit;
   if (type === "single") { first = singleBase(pop) * mult; unit = "streams"; }
   else { first = projBase(pop) * mult * (type === "ep" ? 0.38 : 1); unit = "eq"; }
@@ -221,8 +239,8 @@ function createRelease({ owner, aid, type, q, promo = 0, feat = null, title }) {
   // popularité + hype
   const gain = TYPES[type].w * (0.6 + clamp(perf - 0.7, -0.6, 2.5) * 1.6) * Math.pow(Math.max(0, 1 - w.pop / 106), 1.6) + (w.pop < 40 ? (40 - w.pop) * 0.045 * TYPES[type].w / 3 : 0);
   w.pop = clamp(w.pop + gain, 1, 100);
-  w.hype = clamp(w.hype + 22 + p.h, 0, 100);
-  w.lastRel = S.week;
+  w.hype = clamp(w.hype + 22 + p.h + hypeBonus, 0, 100);
+  if (type === "single") w.lastSingle = S.week; else w.lastRel = S.week;
   if (feat) { W(feat).hype = clamp(W(feat).hype + 8, 0, 100); }
   rel.gain = +gain.toFixed(1);
   return rel;
@@ -241,6 +259,7 @@ let modalQueue = [];
 
 function nextWeek() {
   if (sheetOpen()) return;
+  nextWeek.running = true;
   let income = 0, cost = 0;
   const L = S.label;
 
@@ -253,7 +272,7 @@ function nextWeek() {
       if (r.energy < r.lim.minEnergy || (r.act === "repos" && r.energy < 80)) r.act = "repos";
       else if (r.tracks.length < r.lim.stock) r.act = "studio";
       else if (w.hype < 40) r.act = "promo";
-      else if (r.rel.length) r.act = "concert";
+      else if (hasOut(r)) r.act = "concert";
       else r.act = "studio";
     } else if (r.energy < r.lim.minEnergy && r.act !== "repos" && r.act !== "libre") {
       r.act = "repos"; news("🛌", `${a.name} est à bout : repos forcé (limite d'énergie ${r.lim.minEnergy}%).`);
@@ -275,7 +294,7 @@ function nextWeek() {
       case "repos": r.energy += 28 + upLvl(r, "cardio") * 5; r.morale += 3; r.idle++; break;
       case "libre": r.energy += 14; r.morale += a.envie > 75 ? -1 : 1; r.idle++; break;
       case "concert": {
-        if (!r.rel.length) { r.act = "promo"; }
+        if (!hasOut(r)) { r.act = "promo"; }
         else {
           const gross = 2500 + 260000 * Math.pow(w.pop / 100, 2.6) * (0.7 + w.hype * 0.006);
           income += gross * 0.35;
@@ -405,6 +424,7 @@ function nextWeek() {
   if (S.week % 52 === 0) modalQueue.push({ type: "year", year: curYear() - 1 });
 
   checkObjectives();
+  nextWeek.running = false;
   if (L.cash < -50000) modalQueue.push({ type: "bankrupt" });
 
   save();
@@ -450,6 +470,7 @@ const OBJECTIVES = [
   { id: "n1", t: "Un artiste N°1 du classement live", ok: () => S.stats.bestRank <= 1, rw: 1500000 }
 ];
 function checkObjectives() {
+  checkAchievements();
   OBJECTIVES.forEach(o => {
     if (!S.objectives[o.id] && o.ok()) {
       S.objectives[o.id] = S.week;
@@ -459,6 +480,80 @@ function checkObjectives() {
       SFX.play("level-up");
     }
   });
+}
+
+// ---------------------------------------------------------------- succès (js/achievements.js)
+const CERT_RANK = { or: 1, pla: 2, dia: 3 };
+const CERT_LVL = { or: 1, platine: 2, diamant: 3 };
+function matchArtist(sel, id) {
+  if (!sel || sel === "any") return true;
+  if (sel === "fictif") return !A(id).real;
+  return id === sel;
+}
+function evalCond(c) {
+  const ro = S.roster.map(r => r.id);
+  switch (c.type) {
+    case "rank": {
+      const ids = ro.filter(id => matchArtist(c.artist, id));
+      if (!ids.length) return { done: false, p: 0, txt: c.artist && !["any", "fictif"].includes(c.artist) ? "Pas encore signé" : "Aucun artiste concerné" };
+      const best = Math.min(...ids.map(id => S.ranks[id] || 999));
+      return { done: best <= c.rank, p: clamp(c.rank / best, 0, 1), txt: `Meilleur rang : #${best}` };
+    }
+    case "projects": {
+      const kinds = { album: ["album"], ep: ["ep"], single: ["single"], project: ["ep", "album"] }[c.kind || "project"] || ["ep", "album"];
+      const specific = c.artist && !["any", "fictif"].includes(c.artist);
+      const rels = S.releases.filter(r => r.owner === "me" && kinds.includes(r.type) && matchArtist(c.artist, r.aid) && (!specific || S.week - r.week < 52));
+      let n = rels.length;
+      if (c.artist === "fictif") { const per = {}; rels.forEach(r => per[r.aid] = (per[r.aid] || 0) + 1); n = Math.max(0, ...Object.values(per)); }
+      return { done: n >= c.count, p: clamp(n / c.count, 0, 1), txt: `${Math.min(n, c.count)}/${c.count}${specific ? " sur 12 mois" : ""}` };
+    }
+    case "cert": {
+      const lvl = CERT_LVL[c.level] || 1;
+      const ok = S.releases.some(r => { const ce = certOf(r); if (!ce || CERT_RANK[ce.cls] < lvl) return false; if (c.kind === "single" && r.type !== "single") return false; if (c.kind === "project" && r.type === "single") return false; return matchArtist(c.artist, r.aid); });
+      return { done: ok, p: ok ? 1 : 0, txt: ok ? "Obtenu" : "Pas encore" };
+    }
+    case "sign": { const ok = ro.includes(c.artist) || (S.everSigned || []).includes(c.artist); return { done: ok, p: ok ? 1 : 0, txt: ok ? "Signé" : "Pas signé" }; }
+    case "roster": return { done: ro.length >= c.count, p: clamp(ro.length / c.count, 0, 1), txt: `${ro.length}/${c.count}` };
+    case "cash": return { done: S.label.cash >= c.amount, p: clamp(S.label.cash / c.amount, 0, 1), txt: `${fmtE(Math.max(0, S.label.cash))} / ${fmtE(c.amount)}` };
+    case "rep": return { done: S.label.rep >= c.value, p: clamp(S.label.rep / c.value, 0, 1), txt: `${Math.round(S.label.rep)}/${c.value}` };
+    case "viral": { const n = S.releases.filter(r => r.viral).length; return { done: n >= c.count, p: clamp(n / c.count, 0, 1), txt: `${n}/${c.count}` }; }
+    case "ovr": { const ids = ro.filter(id => matchArtist(c.artist, id)); const best = ids.length ? Math.max(...ids.map(ovr)) : 0; return { done: best >= c.value, p: clamp(best / c.value, 0, 1), txt: `Meilleure note : ${best}` }; }
+    case "upgrades": { const rs = S.roster.filter(r => matchArtist(c.artist, r.id)); const best = rs.length ? Math.max(...rs.map(r => UPGRADES.filter(u => upLvl(r, u.k) >= UP_MAX).length)) : 0; return { done: best >= c.count, p: clamp(best / c.count, 0, 1), txt: `${best}/${c.count} au max` }; }
+    case "year": return { done: curYear() >= c.year, p: clamp((curYear() - START_YEAR) / Math.max(1, c.year - START_YEAR), 0, 1), txt: `${curYear()}/${c.year}` };
+    case "sales": return { done: S.stats.totalSales >= c.amount, p: clamp(S.stats.totalSales / c.amount, 0, 1), txt: `${fmtN(S.stats.totalSales)}/${fmtN(c.amount)}` };
+    case "all": { const rs = (c.of || []).map(evalCond); return { done: rs.every(x => x.done), p: rs.length ? rs.reduce((s, x) => s + x.p, 0) / rs.length : 0, txt: `${rs.filter(x => x.done).length}/${rs.length} conditions` }; }
+  }
+  return { done: false, p: 0, txt: "" };
+}
+const ACH = () => (window.ACHIEVEMENTS || []).filter(x => x && x.id && x.when);
+function checkAchievements() {
+  if (!S) return;
+  S.ach = S.ach || {};
+  let got = false;
+  ACH().forEach(a => {
+    if (S.ach[a.id] !== undefined) return;
+    let res; try { res = evalCond(a.when); } catch (e) { return; }
+    if (res.done) {
+      S.ach[a.id] = S.week; got = true;
+      if (a.reward) S.label.cash += a.reward;
+      news(a.icon || "🏆", `Succès débloqué : ${a.title}${a.reward ? ` (+${fmtE(a.reward)})` : ""}`);
+      modalQueue.push({ type: "ach", id: a.id });
+    }
+  });
+  if (got && !nextWeek.running) setTimeout(flushModals, 450);
+}
+function achHtml() {
+  const list = ACH(); const n = list.filter(a => S.ach && S.ach[a.id] !== undefined).length;
+  return `<h2>🏆 Succès</h2><p class="muted" style="margin:0">${n} / ${list.length} débloqués</p>
+    <div class="meter" style="margin:10px 0 6px"><i style="width:${list.length ? n / list.length * 100 : 0}%"></i></div>
+    ${list.map(a => {
+      const done = S.ach && S.ach[a.id] !== undefined;
+      if (!done && a.secret) return `<div class="achrow locked"><div class="ic">❔</div><div class="ut"><b>Succès secret</b><small>Continue à jouer pour le découvrir.</small></div></div>`;
+      const r = done ? null : evalCond(a.when);
+      return `<div class="achrow ${done ? "done" : ""}"><div class="ic">${a.icon || "🏆"}</div><div class="ut"><b>${esc(a.title)}</b><small>${esc(a.desc || "")}</small>
+        ${done ? `<span class="tag green">Débloqué · ${dateLbl(S.ach[a.id])}</span>` : `<div class="meter sm"><i style="width:${r.p * 100}%"></i></div><small class="pg">${esc(r.txt)}</small>`}</div>
+        ${a.reward ? `<span class="rw ${done ? "ok" : ""}">${fmtE(a.reward)}</span>` : ""}</div>`;
+    }).join("")}`;
 }
 
 // ---------------------------------------------------------------- événements
@@ -601,6 +696,7 @@ function scrHome() {
     <div class="kpi"><small>Sons en stock</small><b class="num">${stock}</b><div class="delta muted">${S.roster.length} artiste(s)</div></div>
     <div class="kpi"><small>Sorties en cours</small><b class="num">${live}</b><div class="delta muted">en charts</div></div>
   </div>
+  ${(() => { const l = ACH(), n = l.filter(a => S.ach && S.ach[a.id] !== undefined).length; return `<button class="card tap achcard mt12" data-act="achlist"><div class="flex between"><span><b>🏆 Succès</b><small class="muted" style="display:block;font-size:12px">${n} / ${l.length} débloqués</small></span><span class="muted" style="font-size:13px">Voir →</span></div><div class="meter sm"><i style="width:${l.length ? n / l.length * 100 : 0}%"></i></div></button>`; })()}
   <h3 class="sec">Objectifs</h3>
   <div class="card">
     ${objs.map(o => `<div class="feed-item"><div class="ic">🎯</div><div style="flex:1"><p>${o.t}</p><small>Récompense : ${fmtE(o.rw)}</small></div></div>`).join("") || `<div class="empty"><div class="e">🏆</div>Tous les objectifs sont remplis. Légende.</div>`}
@@ -639,20 +735,27 @@ const projThisYear = r => r.rel.filter(w => S.week - w < 52).length;
 
 // ---------- Sorties
 function scrReleases() {
-  const mine = S.releases.slice().sort((a, b) => b.week - a.week);
+  const seg = VIEW.relSeg || "all";
+  let mine = S.releases.slice().sort((a, b) => b.week - a.week);
+  if (seg === "proj") mine = mine.filter(r => r.type !== "single");
+  if (seg === "single") mine = mine.filter(r => r.type === "single");
   const live = mine.filter(r => r.alive), past = mine.filter(r => !r.alive);
   const relRow = r => {
-    const a = A(r.aid), c = certOf(r);
-    return `<div class="card"><div class="rel">
-      <div class="cover" style="background:${STYLE_COL[a.style]}"><canvas class="px" data-cover="${r.aid}"></canvas></div>
+    const a = A(r.aid), c = certOf(r), sg = r.type === "single";
+    return `<div class="card ${sg ? "single-card" : ""}"><div class="rel">
+      <div class="cover ${sg ? "vinyl" : ""}" style="background:${STYLE_COL[a.style]}"><canvas class="px" data-cover="${r.aid}"></canvas>${sg ? `<i class="hole"></i>` : ""}</div>
       <div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.title)}</b>
-      <span class="muted" style="font-size:12px">${esc(a.name)}${r.feat ? " feat. " + esc(A(r.feat).name) : ""} · ${TYPES[r.type].n} · Q${r.q}</span>
-      <div class="tags">${c ? `<span class="cert ${c.cls}">${c.name}</span>` : ""}<span class="tag">Peak #${r.peak < 99 ? r.peak : "—"}</span><span class="tag">${dateLbl(r.week)}</span></div></div>
+      <span class="muted" style="font-size:12px">${esc(a.name)}${r.feat ? " feat. " + esc(A(r.feat).name) : ""} · Q${r.q}</span>
+      <div class="tags">${sg ? `<span class="tag pink">🎵 Single</span>` : `<span class="tag acc">💿 ${TYPES[r.type].n}</span>`}${r.viral ? `<span class="tag gold">🔥 Viral</span>` : ""}${r.clip ? `<span class="tag">🎬 ${CLIPS[r.clip].n}</span>` : ""}${r.singlesIn ? `<span class="tag">${r.singlesIn} single${r.singlesIn > 1 ? "s" : ""} inclus</span>` : ""}${c ? `<span class="cert ${c.cls}">${c.name}</span>` : ""}<span class="tag">Peak #${r.peak < 99 ? r.peak : "—"}</span></div></div>
       <div class="right" style="text-align:right"><b class="num">${fmtN(r.total)}</b><small class="muted" style="font-size:11px">${r.unit === "streams" ? "streams" : "ventes"}</small>${r.alive ? `<div style="font-size:11px" class="up num">+${fmtN(r.cur)}/sem</div>` : ""}</div>
     </div></div>`;
   };
-  return `<h1 class="page">Sorties</h1><p class="sub">Single, EP ou album : choisis le format et la promo.</p>
-    <button class="btn pri block" data-act="newrel" data-tut="new-release">＋ Nouveau projet</button>
+  return `<h1 class="page">Sorties</h1><p class="sub">Les singles font monter la hype, les projets font les ventes.</p>
+    <div class="grid2">
+      <button class="relbtn single" data-act="newsingle" data-tut="new-release"><span class="e">🎵</span><b>Single</b><small>1 son · clip · viral</small></button>
+      <button class="relbtn proj" data-act="newrel"><span class="e">💿</span><b>EP / Album</b><small>4 à 18 sons · ventes</small></button>
+    </div>
+    <div class="seg" style="margin-top:16px">${[["all", "Tout"], ["single", "Singles"], ["proj", "Projets"]].map(([k, l]) => `<button class="${seg === k ? "on" : ""}" data-act="relseg" data-v="${k}">${l}</button>`).join("")}</div>
     <h3 class="sec">En cours <span class="muted">${live.length}</span></h3>
     ${live.map(relRow).join("") || `<div class="empty"><div class="e">💿</div>Rien en ce moment.</div>`}
     ${past.length ? `<h3 class="sec">Discographie du label</h3>${past.slice(0, 30).map(relRow).join("")}` : ""}`;
@@ -821,6 +924,12 @@ function flushModals() {
   } else if (m.type === "n1") {
     SFX.play("achievement"); confetti();
     openSheet(`<div class="center"><div class="scene" style="max-width:260px;margin:0 auto"><canvas class="px" data-scene="${m.id}" data-kind="concert"></canvas></div><h2 class="mt12">👑 ${esc(A(m.id).name)} est N°1</h2><p class="muted">Ton artiste est le plus gros rappeur du pays. ${esc(S.label.name)} entre dans l'histoire.</p><button class="btn pri block mt16" data-act="closesheet">Le roi de la ville</button></div>`);
+  } else if (m.type === "ach") {
+    const a = ACH().find(x => x.id === m.id); if (!a) return flushModals();
+    SFX.play("achievement"); confetti();
+    openSheet(`<div class="center"><div class="tag gold" style="margin-bottom:10px">SUCCÈS DÉBLOQUÉ</div><div style="font-size:60px;line-height:1.1">${a.icon || "🏆"}</div>
+      <h2>${esc(a.title)}</h2><p class="muted">${esc(a.desc || "")}</p>${a.reward ? `<p class="up" style="font-weight:800;font-size:18px">+${fmtE(a.reward)}</p>` : ""}
+      <div class="row-btns"><button class="btn" data-act="achlist">Voir tous les succès</button><button class="btn pri" data-act="closesheet">Stylé</button></div></div>`);
   } else if (m.type === "bankrupt") {
     if (S.label.cash >= -50000) return flushModals();
     SFX.play("error-soft-thud");
@@ -862,7 +971,7 @@ function artistHtml(id) {
     <div class="flex between mt8"><span class="muted">Royalties artiste</span><b>${r.contract.royalty}%</b></div>
     <div class="flex between mt8"><span class="muted">Sons en stock</span><b>${r.tracks.length} · qualité moy. ${r.tracks.length ? Math.round(r.tracks.reduce((s, t) => s + t.q, 0) / r.tracks.length) : "—"}</b></div></div>
     ${disco.length ? `<h3 class="sec">Discographie</h3><div class="card">${disco.map(x => { const c = certOf(x); return `<div class="feed-item"><div class="ic">${x.type === "album" ? "💿" : x.type === "ep" ? "📀" : "🎵"}</div><div style="flex:1"><p><b>${esc(x.title)}</b> ${c ? `<span class="cert ${c.cls}">${c.name}</span>` : ""}</p><small>${TYPES[x.type].n} · ${dateLbl(x.week)} · ${fmtN(x.total)} ${x.unit === "streams" ? "streams" : "ventes"}</small></div></div>`; }).join("")}</div>` : ""}
-    <div class="row-btns"><button class="btn pri" data-act="newrel" data-id="${id}">Sortir un projet</button></div>
+    <div class="row-btns"><button class="btn pri" data-act="newsingle" data-id="${id}">🎵 Single</button><button class="btn" data-act="newrel" data-id="${id}">💿 EP / Album</button></div>
     <button class="btn danger block mt8" data-act="fire" data-id="${id}">Rompre le contrat (${fmtE(Math.round(price(id) * 0.25))})</button>`;
 }
 
@@ -932,12 +1041,14 @@ let REL = null;
 function relHtml() {
   const R = REL;
   if (!S.roster.length) return `<h2>Nouveau projet</h2><div class="empty">Signe d'abord un artiste.</div>`;
+  if (R.type === "single") R.type = "ep";
   const r = rosterOf(R.aid), a = A(R.aid), w = W(R.aid);
   const T = TYPES[R.type];
   const avail = r.tracks.length;
   R.n = clamp(R.n, T.min, Math.min(T.max, Math.max(T.min, avail)));
   const best = r.tracks.slice().sort((x, y) => y.q - x.q).slice(0, R.n);
   let q = best.length ? best.reduce((s, t) => s + t.q, 0) / best.length : 0;
+  const nSingles = Math.min(4, best.filter(t => t.single).length);
   const over = projThisYear(r) >= r.lim.maxYear;
   const overNat = S.settings.realistic && projThisYear(r) >= maxProj(R.aid);
   if (overNat) q -= 8;
@@ -947,14 +1058,14 @@ function relHtml() {
   if (enough) {
     let pop = w.pop; if (R.feat) pop = Math.min(100, pop + W(R.feat).pop * 0.18);
     const m = qMult(q) * (0.75 + w.hype / 100 * 0.6) * promo.m * ((S.week - w.lastRel) < 6 ? 0.75 : 1);
-    forecast = R.type === "single" ? singleBase(pop) * m : projBase(pop) * m * (R.type === "ep" ? 0.38 : 1);
+    forecast = projBase(pop) * m * (R.type === "ep" ? 0.38 : 1) * (1 + nSingles * 0.08);
   }
   const feats = S.roster.filter(x => x.id !== R.aid);
-  return `<h2>Nouveau projet</h2><p class="muted" style="margin:0">Choisis l'artiste, le format et la promo.</p>
+  return `<h2>💿 EP / Album</h2><p class="muted" style="margin:0">Un vrai projet : il compte dans le rythme de l'artiste (${maxProj(R.aid)}/an) et fait les ventes.</p>
     <h3 class="sec">Artiste</h3>
     <div class="chips">${S.roster.map(x => `<button class="chip ${x.id === R.aid ? "on" : ""}" data-act="rel-aid" data-v="${x.id}">${esc(A(x.id).name)} · ${x.tracks.length}🎵</button>`).join("")}</div>
     <h3 class="sec">Format</h3>
-    <div class="opt-grid">${Object.entries(TYPES).map(([k, t]) => `<button class="opt ${R.type === k ? "on" : ""}" data-act="rel-type" data-v="${k}" ${avail < t.min ? "disabled" : ""}><b>${t.n}</b><small>${t.min}${t.max > t.min ? "–" + t.max : ""} son${t.max > 1 ? "s" : ""}</small></button>`).join("")}</div>
+    <div class="opt-grid" style="grid-template-columns:1fr 1fr">${Object.entries(TYPES).filter(([k]) => k !== "single").map(([k, t]) => `<button class="opt ${R.type === k ? "on" : ""}" data-act="rel-type" data-v="${k}" ${avail < t.min ? "disabled" : ""}><b>${t.n}</b><small>${t.min}${t.max > t.min ? "–" + t.max : ""} son${t.max > 1 ? "s" : ""}</small></button>`).join("")}</div>
     ${enough && T.max > T.min ? `<div class="field"><label>Nombre de titres <b class="num" id="rv-n">${R.n}</b></label><input type="range" min="${T.min}" max="${Math.min(T.max, avail)}" value="${R.n}" data-input="reln"></div>` : ""}
     <h3 class="sec">Promo</h3>
     <div class="opt-grid" style="grid-template-columns:repeat(5,1fr)">${PROMOS.map((p, i) => `<button class="opt ${R.promo === i ? "on" : ""}" data-act="rel-promo" data-v="${i}" style="padding:10px 2px" ${S.label.cash < p.c ? "disabled" : ""}><b style="font-size:12px">${p.n}</b><small>${p.c ? fmtE(p.c) : "0 €"}</small></button>`).join("")}</div>
@@ -963,11 +1074,13 @@ function relHtml() {
     <div class="flex"><input class="text" value="${esc(R.title)}" maxlength="40" data-input="reltitle"><button class="iconbtn" style="height:48px;width:48px" data-act="rel-rnd">🎲</button></div>
     <div class="card mt16">
       <div class="flex between"><span class="muted">Qualité estimée</span><b class="num">${enough ? Math.round(q) + "/100" : "—"}</b></div>
-      <div class="flex between mt8"><span class="muted">Prévision 1ʳᵉ semaine</span><b class="num">${enough ? "~" + fmtN(forecast) + (R.type === "single" ? " streams" : " ventes") : "—"}</b></div>
+      <div class="flex between mt8"><span class="muted">Singles déjà sortis inclus</span><b class="num">${nSingles ? nSingles + " (+" + nSingles * 8 + " % ventes)" : "aucun"}</b></div>
+      <div class="flex between mt8"><span class="muted">Prévision 1ʳᵉ semaine</span><b class="num">${enough ? "~" + fmtN(forecast) + " ventes" : "—"}</b></div>
       <div class="flex between mt8"><span class="muted">Coût promo</span><b class="num">${fmtE(promo.c)}</b></div>
       ${overNat ? `<p style="color:var(--orange);font-size:12.5px;margin:10px 0 0">⚠️ ${esc(a.name)} dépasse son rythme naturel (${maxProj(R.aid)}/an) : qualité −8 et moral en baisse.</p>` : ""}
       ${over ? `<p style="color:var(--red);font-size:12.5px;margin:10px 0 0">⛔ Limite de ${r.lim.maxYear} projet(s)/an atteinte (modifiable dans la fiche).</p>` : ""}
       ${!enough ? `<p style="color:var(--orange);font-size:12.5px;margin:10px 0 0">Pas assez de sons en stock : envoie ${esc(a.name)} au studio.</p>` : ""}
+      ${!nSingles && enough ? `<p class="muted" style="font-size:12px;margin:10px 0 0">💡 Sors d'abord un ou deux singles : ils restent dans le stock et boostent l'album.</p>` : ""}
     </div>
     <button class="btn pri block mt12" data-act="rel-go" ${!enough || over || S.label.cash < promo.c ? "disabled" : ""}>🚀 Sortir « ${esc(R.title)} »</button>`;
 }
@@ -982,11 +1095,13 @@ function doRelease() {
   if (a.ego > 70 && R.promo === 0 && R.type !== "single") r.morale = clamp(r.morale - 8, 0, 100);
   r.tracks = sorted.slice(R.n);
   S.label.cash -= PROMOS[R.promo].c;
-  const rel = createRelease({ owner: "me", aid: R.aid, type: R.type, q, promo: R.promo, feat: R.feat || null, title: R.title });
+  const nSingles = Math.min(4, used.filter(t => t.single).length);
+  const rel = createRelease({ owner: "me", aid: R.aid, type: R.type, q, promo: R.promo, feat: R.feat || null, title: R.title, extra: 1 + nSingles * 0.08 });
+  rel.singlesIn = nSingles;
   if (R.feat) { const fr = rosterOf(R.feat); if (fr) fr.energy = clamp(fr.energy - 5, 0, 100); }
   S.releases.push(rel); r.rel.push(S.week); S.stats.releases++;
   r.morale = clamp(r.morale + 6, 0, 100);
-  news("🚀", `${a.name} sort ${R.type === "album" ? "l'album" : R.type === "ep" ? "l'EP" : "le single"} « ${rel.title} ».`);
+  news("💿", `${a.name} sort ${R.type === "album" ? "l'album" : "l'EP"} « ${rel.title} »${nSingles ? ` (${nSingles} single${nSingles > 1 ? "s" : ""} inclus)` : ""}.`);
   checkObjectives();
   save();
   closeSheet(true);
@@ -994,6 +1109,70 @@ function doRelease() {
   TAB = "releases";
   render();
   toast(`« ${rel.title} » est sorti ! Popularité +${rel.gain}`, "🚀");
+  tutEvent("release");
+}
+
+// ---------- nouveau single
+let SG = null;
+function singleHtml() {
+  const G = SG;
+  const r = rosterOf(G.aid), a = A(G.aid), w = W(G.aid);
+  const fresh = r.tracks.filter(t => !t.single).sort((x, y) => y.q - x.q);
+  if (!fresh.find(t => t.id === G.track)) { G.track = fresh[0] ? fresh[0].id : null; G.title = fresh[0] ? tTitle(fresh[0]) : G.title; }
+  const tr = fresh.find(t => t.id === G.track);
+  const clip = CLIPS[G.clip], push = PUSHES[G.push];
+  const cost = clip.c + push.c;
+  const spam = (S.week - (w.lastSingle ?? -99)) < 3;
+  let forecast = 0;
+  if (tr) {
+    let pop = w.pop; if (G.feat) pop = Math.min(100, pop + W(G.feat).pop * 0.18);
+    forecast = singleBase(pop) * qMult(tr.q) * (0.75 + w.hype / 100 * 0.6) * clip.m * push.m * (spam ? 0.7 : 1);
+  }
+  const feats = S.roster.filter(x => x.id !== G.aid);
+  return `<h2>🎵 Nouveau single</h2><p class="muted" style="margin:0">Un seul son, pour faire parler. Les singles ne comptent pas dans le rythme de projets et restent dans le stock pour le prochain album.</p>
+    <h3 class="sec">Artiste</h3>
+    <div class="chips">${S.roster.map(x => `<button class="chip ${x.id === G.aid ? "on" : ""}" data-act="sg-aid" data-v="${x.id}">${esc(A(x.id).name)} · ${x.tracks.filter(t => !t.single).length}🎵</button>`).join("")}</div>
+    <h3 class="sec">Choisis le son <span class="muted">${fresh.length} inédit${fresh.length > 1 ? "s" : ""}</span></h3>
+    ${fresh.length ? `<div class="tracklist">${fresh.slice(0, 8).map(t => `<button class="trk ${t.id === G.track ? "on" : ""}" data-act="sg-track" data-v="${t.id}"><span class="dot"></span><span class="tn">${esc(tTitle(t))}</span><span class="tq ${t.q >= 75 ? "hi" : t.q >= 55 ? "mid" : ""}">Q${t.q}</span></button>`).join("")}</div>`
+      : `<div class="empty"><div class="e">🎙️</div>Aucun son inédit : envoie ${esc(a.name)} au studio.</div>`}
+    <h3 class="sec">Clip</h3>
+    <div class="opt-grid">${CLIPS.map((c, i) => `<button class="opt ${G.clip === i ? "on" : ""}" data-act="sg-clip" data-v="${i}" ${S.label.cash < c.c ? "disabled" : ""}><b style="font-size:12.5px">${c.n}</b><small>${c.c ? fmtE(c.c) : "0 €"}</small></button>`).join("")}</div>
+    <h3 class="sec">Push réseaux</h3>
+    <div class="opt-grid">${PUSHES.map((p, i) => `<button class="opt ${G.push === i ? "on" : ""}" data-act="sg-push" data-v="${i}" ${S.label.cash < p.c ? "disabled" : ""}><b style="font-size:12.5px">${p.n}</b><small>${p.c ? fmtE(p.c) : "0 €"}</small></button>`).join("")}</div>
+    ${push.d ? `<p class="muted" style="font-size:12px;margin:8px 2px 0">${push.d}${G.push === 1 ? ` · chance : ${Math.round(viralChance(G.aid) * 100)} %` : ""}</p>` : ""}
+    ${feats.length ? `<h3 class="sec">Featuring du label</h3><div class="chips"><button class="chip ${!G.feat ? "on" : ""}" data-act="sg-feat" data-v="">Aucun</button>${feats.map(x => `<button class="chip ${G.feat === x.id ? "on" : ""}" data-act="sg-feat" data-v="${x.id}">${esc(A(x.id).name)}</button>`).join("")}</div>` : ""}
+    <h3 class="sec">Titre</h3>
+    <div class="flex"><input class="text" value="${esc(G.title)}" maxlength="40" data-input="sgtitle"><button class="iconbtn" style="height:48px;width:48px" data-act="sg-rnd">🎲</button></div>
+    <div class="card mt16">
+      <div class="flex between"><span class="muted">Qualité du son</span><b class="num">${tr ? tr.q + "/100" : "—"}</b></div>
+      <div class="flex between mt8"><span class="muted">Prévision 1ʳᵉ semaine</span><b class="num">${tr ? "~" + fmtN(forecast) + " streams" : "—"}</b></div>
+      <div class="flex between mt8"><span class="muted">Coût</span><b class="num">${fmtE(cost)}</b></div>
+      ${spam ? `<p style="color:var(--orange);font-size:12.5px;margin:10px 0 0">⚠️ Un single est sorti il y a moins de 3 semaines : le public sature (−30 %).</p>` : ""}
+    </div>
+    <button class="btn pri block mt12" data-act="sg-go" ${!tr || S.label.cash < cost ? "disabled" : ""}>🎵 Sortir « ${esc(G.title)} »</button>`;
+}
+
+function doSingle() {
+  const G = SG, r = rosterOf(G.aid), w = W(G.aid), a = A(G.aid);
+  const tr = r.tracks.find(t => t.id === G.track && !t.single); if (!tr) return;
+  const clip = CLIPS[G.clip], push = PUSHES[G.push];
+  S.label.cash -= clip.c + push.c;
+  const viral = G.push === 1 && Math.random() < viralChance(G.aid);
+  const rel = createRelease({ owner: "me", aid: G.aid, type: "single", q: tr.q, promo: 0, feat: G.feat || null, title: G.title,
+    extra: clip.m * push.m * (viral ? 2.3 : 1), hypeBonus: clip.h + push.h + (viral ? 25 : 0) });
+  rel.clip = G.clip; rel.viral = viral;
+  tr.single = rel.id; // le son reste dans le stock : il pourra figurer sur l'album
+  if (G.feat) { const fr = rosterOf(G.feat); if (fr) fr.energy = clamp(fr.energy - 3, 0, 100); }
+  if (viral) { w.pop = clamp(w.pop + 2, 0, 100); }
+  r.singles = r.singles || []; r.singles.push(S.week);
+  S.releases.push(rel); S.stats.releases++;
+  r.morale = clamp(r.morale + 3, 0, 100);
+  news(viral ? "🔥" : "🎵", viral ? `« ${rel.title} » de ${a.name} devient viral sur TikTok !` : `${a.name} sort le single « ${rel.title} ».`);
+  checkObjectives(); save(); closeSheet(true);
+  SFX.play(viral ? "achievement" : "whoosh-short");
+  if (viral) confetti();
+  TAB = "releases"; render();
+  toast(viral ? `🔥 VIRAL ! « ${rel.title} » explose · Popularité +${(rel.gain + 2).toFixed(1)}` : `« ${rel.title} » est sorti ! Popularité +${rel.gain}`, viral ? "🔥" : "🎵");
   tutEvent("release");
 }
 
@@ -1061,7 +1240,7 @@ const TUT = [
   { target: "next", title: "Le temps passe", text: () => "Appuie sur <b>Semaine suivante</b>. Le studio coûte de l'argent et de l'énergie, mais remplit ton stock de sons.", wait: "week" },
   { target: "roster-card", title: "Surveille ton artiste", text: () => "<b>Énergie</b> : quand elle baisse, mets-le au <b>Repos</b> 😴. <b>Moral</b> : un artiste malheureux peut partir. <b>Hype</b> : boostée par la promo et la scène. Touche sa carte pour régler ses <b>limites</b>.", btn: "Compris" },
   { target: "tab-releases", title: "Sors ton premier son", text: () => "Tu as déjà des maquettes en stock. Va dans <b>Sorties</b>.", wait: "tab:releases" },
-  { target: "new-release", title: "Single, EP ou album ?", text: () => "Un <b>single</b> pour se faire connaître, un <b>EP</b> pour installer, un <b>album</b> pour exploser. Lance un single maintenant.", wait: "release" },
+  { target: "new-release", title: "Ton premier single", text: () => "Les <b>singles</b> (1 son, clip, chance de buzz viral) font monter la hype sans compter dans le rythme de l'artiste. Les <b>EP / albums</b> font les ventes, et les singles déjà sortis les boostent. Lance un single maintenant.", wait: "release" },
   { target: "tab-charts", title: "Le classement live", text: () => "Chaque sortie fait monter la popularité. Regarde où se situe ton artiste dans le <b>classement live</b> du rap FR.", wait: "tab:charts" },
   { target: "tab-market", title: "Le Mercato", text: () => "Signe d'autres artistes. Commence par des <b>jeunes talents</b> et des petits rappeurs : les stars se débloquent quand ta <b>réputation</b> monte.", wait: "tab:market" },
   { title: "À toi de jouer", text: () => "Enchaîne studio, repos, promo et scène. Respecte le rythme de chaque artiste, remplis les objectifs et vise les disques d'or, de platine… et le trône. 👑", btn: "Terminer" }
@@ -1110,6 +1289,7 @@ const ACT = {
   next() { nextWeek(); },
   tab(d) { if (TAB !== d.v) { TAB = d.v; SFX.play("tab-switch"); render(); $("main").scrollTop = 0; } tutEvent("tab:" + d.v); },
   settings() { openSheet(settingsHtml()); },
+  achlist() { closeSheet(true); openSheet(achHtml()); },
   closesheet() { closeSheet(); },
   upgrade() {
     const nx = STUDIO[S.label.studio + 1]; if (!nx || S.label.cash < nx.cost) return;
@@ -1119,7 +1299,7 @@ const ACT = {
   setact(d) {
     const r = rosterOf(d.id); if (!r) return;
     if (r.forced && d.v !== "repos") { toast("Il est en arrêt, repos obligatoire.", "🚑"); SFX.play("error-soft-thud"); return; }
-    if (d.v === "concert" && !r.rel.length) { toast("Il faut au moins une sortie pour faire de la scène.", "🎤"); SFX.play("error-soft-thud"); return; }
+    if (d.v === "concert" && !hasOut(r)) { toast("Il faut au moins une sortie pour faire de la scène.", "🎤"); SFX.play("error-soft-thud"); return; }
     r.act = d.v; r.auto = false; SFX.play("select-item"); save();
     if (d.sheet) { updateSheet(artistHtml(d.id)); render(); } else render();
     tutEvent("act:" + d.v);
@@ -1153,6 +1333,7 @@ const ACT = {
     const lv = upLvl(r, d.k); if (lv >= UP_MAX || r.upWeek === S.week) return;
     const cost = upCost(d.id, d.k, lv); if (S.label.cash < cost) return;
     S.label.cash -= cost; r.up[d.k] = lv + 1; r.upWeek = S.week;
+    setTimeout(checkAchievements, 50);
     const u = UPGRADES.find(x => x.k === d.k);
     if (d.k === "plume") { w.plume = Math.min(99, w.plume + 4); w.pot = Math.max(w.pot, w.plume); }
     if (d.k === "hit") { w.hit = Math.min(99, w.hit + 4); w.pot = Math.max(w.pot, w.hit); }
@@ -1188,11 +1369,24 @@ const ACT = {
     if (!S.roster.length) { toast("Signe d'abord un artiste.", "🎤"); return; }
     const aid = d.id || S.roster.slice().sort((a, b) => b.tracks.length - a.tracks.length)[0].id;
     const r = rosterOf(aid);
-    REL = { aid, type: r.tracks.length >= 10 ? "album" : r.tracks.length >= 4 ? "ep" : "single", n: 99, promo: S.label.cash > 30000 ? 1 : 0, feat: "", title: newTitle() };
-    if (!S.tut.done) { REL.type = "single"; REL.promo = 0; }
+    REL = { aid, type: r.tracks.length >= 10 ? "album" : "ep", n: 99, promo: S.label.cash > 30000 ? 1 : 0, feat: "", title: newTitle() };
     openSheet(relHtml());
   },
-  "rel-aid"(d) { REL.aid = d.v; REL.feat = REL.feat === d.v ? "" : REL.feat; const r = rosterOf(d.v); if (r.tracks.length < TYPES[REL.type].min) REL.type = "single"; REL.n = 99; SFX.play("select-item"); updateSheet(relHtml()); },
+  newsingle(d) {
+    if (!S.roster.length) { toast("Signe d'abord un artiste.", "🎤"); return; }
+    const aid = d.id || S.roster.slice().sort((a, b) => b.tracks.filter(t => !t.single).length - a.tracks.filter(t => !t.single).length)[0].id;
+    SG = { aid, track: null, clip: S.label.cash > 50000 && S.tut.done ? 1 : 0, push: 0, feat: "", title: "" };
+    openSheet(singleHtml());
+  },
+  relseg(d) { VIEW.relSeg = d.v; SFX.play("tap-ui-tick"); render(); },
+  "sg-aid"(d) { SG.aid = d.v; SG.track = null; if (SG.feat === d.v) SG.feat = ""; SFX.play("select-item"); updateSheet(singleHtml()); },
+  "sg-track"(d) { SG.track = d.v; const t = rosterOf(SG.aid).tracks.find(x => x.id === d.v); if (t) SG.title = tTitle(t); SFX.play("select-item"); updateSheet(singleHtml()); },
+  "sg-clip"(d) { SG.clip = +d.v; SFX.play("select-item"); updateSheet(singleHtml()); },
+  "sg-push"(d) { SG.push = +d.v; SFX.play("select-item"); updateSheet(singleHtml()); },
+  "sg-feat"(d) { SG.feat = d.v; SFX.play("select-item"); updateSheet(singleHtml()); },
+  "sg-rnd"() { SG.title = trackTitle(); SFX.play("tap-ui-tick"); updateSheet(singleHtml()); },
+  "sg-go"() { doSingle(); },
+  "rel-aid"(d) { REL.aid = d.v; REL.feat = REL.feat === d.v ? "" : REL.feat; const r = rosterOf(d.v); if (r.tracks.length < TYPES[REL.type].min) REL.type = "ep"; REL.n = 99; SFX.play("select-item"); updateSheet(relHtml()); },
   "rel-type"(d) { REL.type = d.v; REL.n = 99; SFX.play("select-item"); updateSheet(relHtml()); },
   "rel-promo"(d) { REL.promo = +d.v; SFX.play("select-item"); updateSheet(relHtml()); },
   "rel-feat"(d) { REL.feat = d.v; SFX.play("select-item"); updateSheet(relHtml()); },
@@ -1260,6 +1454,9 @@ document.addEventListener("input", e => {
     const b = $('[data-act="sign"]'); if (b) { const ok = S.label.cash >= N.advance; b.disabled = !ok; b.textContent = ok ? "Proposer le contrat" : "Fonds insuffisants"; }
   } else if (k === "reln") {
     REL.n = +el.value; updateSheet(relHtml());
+  } else if (k === "sgtitle") {
+    SG.title = el.value || "Sans titre";
+    const b = $('[data-act="sg-go"]'); if (b) b.textContent = `🎵 Sortir « ${SG.title} »`;
   } else if (k === "reltitle") {
     REL.title = el.value || "Sans titre";
     const b = $('[data-act="rel-go"]'); if (b) b.textContent = `🚀 Sortir « ${REL.title} »`;

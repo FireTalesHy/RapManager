@@ -18,6 +18,13 @@ Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur promo,
 - Tutoriel guidé, objectifs avec récompenses, déblocage progressif des stars via la réputation.
 - Sons d'interface (SoundWeaver, MIT), sauvegarde automatique.
 
+## Ajouter un succès
+Ajoute un bloc dans `docs/js/achievements.js` (types de conditions expliqués en haut du fichier), par exemple :
+```js
+{ id: "luther_top1", icon: "🩶", title: "Luther au sommet", desc: "Emmener Luther N°1.", reward: 750000,
+  when: { type: "rank", artist: "luther", rank: 1 } },
+```
+
 ## Ajouter un rappeur
 Ajoute une ligne dans `docs/js/data.js` (le format est expliqué en haut du fichier).
 
