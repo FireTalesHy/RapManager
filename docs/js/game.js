@@ -51,6 +51,21 @@ const TYPES = {
   ep: { n: "EP", min: 4, max: 8, w: 4 },
   album: { n: "Album", min: 10, max: 18, w: 6 }
 };
+// Améliorations d'artiste (5 niveaux chacune, une par semaine et par artiste)
+const UPGRADES = [
+  { k: "plume", e: "✍️", n: "Atelier d'écriture", d: "+4 Plume par niveau", base: 12000 },
+  { k: "hit", e: "🎶", n: "Coach vocal & topline", d: "+4 Hit par niveau", base: 12000 },
+  { k: "team", e: "🎛️", n: "Beatmakers attitrés", d: "+3 qualité des sons, +10 % de sons en studio", base: 20000 },
+  { k: "cardio", e: "💪", n: "Préparateur physique", d: "−12 % de fatigue, +5 de récupération au repos", base: 8000 },
+  { k: "media", e: "📸", n: "Image & stylisme", d: "+15 % d'effet promo, +6 hype, +1 popularité", base: 10000 },
+  { k: "mentor", e: "🧠", n: "Mentor", d: "+5 de potentiel max", base: 25000 }
+];
+const UP_MAX = 5;
+const upLvl = (r, k) => (r.up && r.up[k]) || 0;
+const upCost = (id, k, lvl) => { const u = UPGRADES.find(x => x.k === k); return Math.round(u.base * Math.pow(lvl + 1, 1.7) * (0.6 + W(id).pop / 100) / 500) * 500; };
+const ovr = id => { const w = W(id); return Math.round(w.plume * 0.35 + w.hit * 0.35 + w.pop * 0.3); };
+const fatigue = r => 1 - upLvl(r, "cardio") * 0.12;
+
 const STUDIO = [
   { n: "Home studio", fee: 1200, q: 0, cost: 0 },
   { n: "Studio Pro", fee: 3500, q: 6, cost: 120000 },
@@ -173,7 +188,7 @@ function signArtist(id, off, free) {
     id, energy: 90, morale: 75, act: "studio", tracks: [], auto: false,
     lim: { minEnergy: 25, maxYear: maxProj(id), stock: 12 },
     contract: { start: S.week, end: S.week + off.years * 52, royalty: off.royalty, advance: off.advance },
-    rel: [], lowMoraleWk: 0, forced: 0, idle: 0, xpPlume: 0
+    rel: [], lowMoraleWk: 0, forced: 0, idle: 0, xpPlume: 0, up: {}, upWeek: -1
   });
 }
 
@@ -182,7 +197,7 @@ function mkTrack(id, q) { return { q: Math.round(q), id: Math.random().toString(
 function trackQuality(r) {
   const a = A(r.id), w = W(r.id);
   const base = w.plume * 0.5 + w.hit * 0.5;
-  return clamp(base * (0.78 + 0.3 * r.morale / 100) + STUDIO[S.label.studio].q + rnd(-12, 12) - (r.energy < 25 ? 8 : 0), 8, 100);
+  return clamp(base * (0.78 + 0.3 * r.morale / 100) + STUDIO[S.label.studio].q + upLvl(r, "team") * 3 + rnd(-12, 12) - (r.energy < 25 ? 8 : 0), 8, 100);
 }
 
 function projBase(pop) { return 90000 * Math.pow(pop / 100, 3.2) + 120; }
@@ -246,10 +261,10 @@ function nextWeek() {
     switch (r.act) {
       case "studio": {
         const fee = STUDIO[L.studio].fee; cost += fee;
-        let n = (0.35 + a.rate * 0.55) * (0.5 + a.envie / 100) * (r.energy > 30 ? 1 : 0.6);
+        let n = (0.35 + a.rate * 0.55) * (0.5 + a.envie / 100) * (r.energy > 30 ? 1 : 0.6) * (1 + upLvl(r, "team") * 0.1);
         r.acc = (r.acc || 0) + n;
         while (r.acc >= 1) { r.tracks.push(mkTrack(r.id, trackQuality(r))); r.acc -= 1; }
-        r.energy -= 10;
+        r.energy -= 10 * fatigue(r);
         // progression de la plume / du sens du hit
         if (w.plume < w.pot) w.plume = Math.min(w.pot, w.plume + 0.12 + (w.pot - w.plume) * 0.006);
         if (w.hit < w.pot) w.hit = Math.min(w.pot, w.hit + 0.12 + (w.pot - w.hit) * 0.006);
@@ -257,7 +272,7 @@ function nextWeek() {
         r.morale += a.envie > 70 ? 1 : (a.envie < 40 ? -1.5 : 0);
         break;
       }
-      case "repos": r.energy += 28; r.morale += 3; r.idle++; break;
+      case "repos": r.energy += 28 + upLvl(r, "cardio") * 5; r.morale += 3; r.idle++; break;
       case "libre": r.energy += 14; r.morale += a.envie > 75 ? -1 : 1; r.idle++; break;
       case "concert": {
         if (!r.rel.length) { r.act = "promo"; }
@@ -266,16 +281,16 @@ function nextWeek() {
           income += gross * 0.35;
           w.hype = clamp(w.hype + 4, 0, 100);
           w.pop = clamp(w.pop + 0.18 * Math.max(0, 1 - w.pop / 110), 0, 100);
-          r.energy -= 16; r.morale += 1; r.idle = 0;
+          r.energy -= 16 * fatigue(r); r.morale += 1; r.idle = 0;
           break;
         }
       }
       // falls through
       case "promo": {
         const c = 1500 + w.pop * 150; cost += c;
-        w.hype = clamp(w.hype + 10, 0, 100);
+        w.hype = clamp(w.hype + 10 * (1 + upLvl(r, "media") * 0.15), 0, 100);
         w.pop = clamp(w.pop + 0.12 * Math.max(0, 1 - w.pop / 110), 0, 100);
-        r.energy -= 7; r.morale += a.ego > 70 ? 2 : 0; r.idle = 0;
+        r.energy -= 7 * fatigue(r); r.morale += a.ego > 70 ? 2 : 0; r.idle = 0;
         break;
       }
     }
@@ -610,7 +625,7 @@ function scrArtists() {
         <div class="rcard">
           <div class="scene" data-act="artist" data-id="${r.id}"><canvas class="px" data-scene="${r.id}" data-kind="${r.act}"></canvas><span class="lbl ${r.act}"><i></i>${ACTS[r.act].n}</span></div>
           <div style="min-width:0" data-act="artist" data-id="${r.id}">
-            <div class="flex between"><b style="font-size:16px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.name)}</b><span class="tag acc num">#${S.ranks[r.id]}</span></div>
+            <div class="flex between"><b style="font-size:16px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.name)}</b><span class="flex" style="gap:5px"><span class="tag gold num" title="Note globale">${ovr(r.id)}</span><span class="tag acc num">#${S.ranks[r.id]}</span></span></div>
             <div class="muted" style="font-size:12px">${a.style} · Pop ${Math.round(w.pop)} · ${r.tracks.length} sons</div>
             <div class="bars">${bar("Énergie", r.energy, eCol(r.energy))}${bar("Moral", r.morale, eCol(r.morale))}${bar("Hype", w.hype, "var(--accent)")}</div>
           </div>
@@ -833,6 +848,7 @@ function artistHtml(id) {
     <div class="bars mt12">${bar("Énergie", r.energy, eCol(r.energy))}${bar("Moral", r.morale, eCol(r.morale))}${bar("Hype", w.hype, "var(--accent)")}${bar("Potentiel", w.pot, "var(--gold)")}</div>
     <h3 class="sec">Activité</h3>
     <div class="seg" style="margin-top:0">${Object.keys(ACTS).map(k => `<button class="${r.act === k ? "on" : ""}" data-act="setact" data-id="${id}" data-v="${k}" data-sheet="1"><span class="e">${ACTS[k].e}</span>${ACTS[k].n}</button>`).join("")}</div>
+    ${devHtml(id)}
     <h3 class="sec">Limites & planning</h3>
     <div class="card">
       <div class="switch"><span>Pilote automatique<small>Studio → promo → scène, repos sous la limite d'énergie</small></span><button class="tg ${r.auto ? "on" : ""}" data-act="auto" data-id="${id}"></button></div>
@@ -848,6 +864,25 @@ function artistHtml(id) {
     ${disco.length ? `<h3 class="sec">Discographie</h3><div class="card">${disco.map(x => { const c = certOf(x); return `<div class="feed-item"><div class="ic">${x.type === "album" ? "💿" : x.type === "ep" ? "📀" : "🎵"}</div><div style="flex:1"><p><b>${esc(x.title)}</b> ${c ? `<span class="cert ${c.cls}">${c.name}</span>` : ""}</p><small>${TYPES[x.type].n} · ${dateLbl(x.week)} · ${fmtN(x.total)} ${x.unit === "streams" ? "streams" : "ventes"}</small></div></div>`; }).join("")}</div>` : ""}
     <div class="row-btns"><button class="btn pri" data-act="newrel" data-id="${id}">Sortir un projet</button></div>
     <button class="btn danger block mt8" data-act="fire" data-id="${id}">Rompre le contrat (${fmtE(Math.round(price(id) * 0.25))})</button>`;
+}
+
+// ---------- développement (améliorations)
+function devHtml(id) {
+  const r = rosterOf(id), w = W(id);
+  const busy = r.upWeek === S.week;
+  return `<h3 class="sec">Développement <span class="tag gold num" style="font-size:12px">Note ${ovr(id)}</span></h3>
+    <div class="card">
+      ${busy ? `<p class="muted" style="font-size:12.5px;margin:0 0 6px">⏳ Une amélioration déjà lancée cette semaine. Prochaine possible la semaine prochaine.</p>` : `<p class="muted" style="font-size:12.5px;margin:0 0 6px">Une amélioration par semaine et par artiste.</p>`}
+      ${UPGRADES.map(u => {
+        const lv = upLvl(r, u.k), max = lv >= UP_MAX, cost = max ? 0 : upCost(id, u.k, lv);
+        const capped = (u.k === "plume" && w.plume >= 99) || (u.k === "hit" && w.hit >= 99) || (u.k === "mentor" && w.pot >= 99);
+        return `<div class="uprow">
+          <div class="ic">${u.e}</div>
+          <div class="ut"><b>${u.n}</b><small>${u.d}</small><div class="dots">${Array.from({ length: UP_MAX }, (_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("")}</div></div>
+          ${max || capped ? `<span class="tag gold">MAX</span>` : `<button class="btn sm ${S.label.cash >= cost && !busy ? "pri" : ""}" data-act="upgrade-artist" data-id="${id}" data-k="${u.k}" ${S.label.cash < cost || busy ? "disabled" : ""}>${fmtE(cost)}</button>`}
+        </div>`;
+      }).join("")}
+    </div>`;
 }
 
 // ---------- profil mercato + négociation
@@ -1112,6 +1147,22 @@ const ACT = {
   },
   mseg(d) { VIEW.marketSeg = d.v; VIEW.marketLimit = 40; SFX.play("tap-ui-tick"); render(); },
   mgen(d) { VIEW.marketGen = d.v; VIEW.marketLimit = 40; SFX.play("tap-ui-tick"); render(); },
+  "upgrade-artist"(d) {
+    const r = rosterOf(d.id), w = W(d.id), a = A(d.id); if (!r) return;
+    r.up = r.up || {};
+    const lv = upLvl(r, d.k); if (lv >= UP_MAX || r.upWeek === S.week) return;
+    const cost = upCost(d.id, d.k, lv); if (S.label.cash < cost) return;
+    S.label.cash -= cost; r.up[d.k] = lv + 1; r.upWeek = S.week;
+    const u = UPGRADES.find(x => x.k === d.k);
+    if (d.k === "plume") { w.plume = Math.min(99, w.plume + 4); w.pot = Math.max(w.pot, w.plume); }
+    if (d.k === "hit") { w.hit = Math.min(99, w.hit + 4); w.pot = Math.max(w.pot, w.hit); }
+    if (d.k === "mentor") w.pot = Math.min(99, w.pot + 5);
+    if (d.k === "media") { w.hype = clamp(w.hype + 6, 0, 100); w.pop = clamp(w.pop + 1, 0, 100); }
+    r.morale = clamp(r.morale + 4, 0, 100);
+    news(u.e, `${a.name} : ${u.n} niveau ${lv + 1}.`);
+    SFX.play("level-up"); toast(`${a.name} · ${u.n} niv. ${lv + 1} · Note ${ovr(d.id)}`, u.e);
+    save(); updateSheet(artistHtml(d.id)); render();
+  },
   mfilt() {
     VIEW.marketOpen = !VIEW.marketOpen;
     SFX.play(VIEW.marketOpen ? "modal-open-rise" : "modal-close-fall");
