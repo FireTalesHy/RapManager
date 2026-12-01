@@ -21,28 +21,48 @@
   const HAIRS = ["#16110e", "#2a1d15", "#3b2a1e", "#0d0d0d"];
   const CLOTH = ["#1d1d24", "#e9e9ef", "#7c5cff", "#ff4d8d", "#20c997", "#ff8a3d", "#3d7bff", "#c0c0c8", "#a8323e", "#2b2b38", "#f5d142"];
 
+  const HAIRC = { blond: "#e8c25a", brown: "#5a3a22", red: "#b5502e", grey: "#9a9aa2", pink: "#ff6fb1", green: "#4be38f", blue: "#5aa8ff", white: "#ecebe6", black: "#0d0d0d" };
+  const TOPS = { black: "#16161c", white: "#e9e9ef", red: "#c8323f", blue: "#3d7bff", green: "#20a36b", pink: "#ff4d8d", purple: "#7c5cff", orange: "#ff8a3d", yellow: "#f5d142", grey: "#8a8a96", camo: "#4b5a3a", navy: "#1f2a4a", brown: "#6b4a30" };
+
+  // Indices de look (data.js) :
+  //  teint s0..s5 · cheveux short|fade|buzz|bald|cap|durag|locks|braids|afro|curly|slick|long|bun
+  //  couleur blond|brown|red|grey|pink|green|blue|white · barbe beard|stubble|goatee
+  //  glasses (lunettes noires) · specs (lunettes de vue) · mask (cagoule) · bandana · hood
+  //  chain · earring · top-<couleur> · cap-<couleur> · f (artiste féminine)
   function lookFor(name, hints) {
     const r = rng(hash(name));
-    const h = new Set((hints || "").split(",").map(s => s.trim()).filter(Boolean));
+    const list = (hints || "").split(",").map(s => s.trim()).filter(Boolean);
+    const h = new Set(list);
+    const known = list.length > 0;
     const L = {
-      skin: pick(r, SKINS),
-      hairColor: h.has("blond") ? "#e8c25a" : h.has("red") ? "#b5502e" : pick(r, HAIRS),
-      hair: "short", beard: false, glasses: false, mask: false, chain: r() < 0.45,
+      skin: pick(r, SKINS), hairColor: pick(r, HAIRS), hair: "short", beard: "none",
+      glasses: false, specs: false, mask: false, bandana: false, earring: false, chain: r() < 0.45,
       top: pick(r, CLOTH), pants: pick(r, ["#1b1b22", "#2d3142", "#3b3b46", "#4a5568", "#151518"]),
       shoes: pick(r, ["#f4f4f6", "#111", "#e23b4a", "#f5d142"]),
       capColor: pick(r, CLOTH), female: h.has("f"), hood: false
     };
-    const styles = ["short", "short", "fade", "bald", "cap", "durag", "locks", "braids", "afro"];
-    L.hair = pick(r, styles);
-    if (r() < 0.35) L.beard = true;
-    if (r() < 0.12) L.glasses = true;
-    ["cap", "bald", "locks", "braids", "durag"].forEach(k => { if (h.has(k)) L.hair = k; });
-    if (h.has("hood")) { L.hood = true; }
-    if (h.has("beard")) L.beard = true;
-    if (h.has("glasses")) L.glasses = true;
-    if (h.has("mask")) L.mask = true;
-    if (h.has("chain")) L.chain = true;
-    if (L.female) { L.beard = false; if (!["braids", "locks"].includes(L.hair)) L.hair = "long"; }
+    if (!known) {
+      L.hair = pick(r, ["short", "short", "fade", "buzz", "bald", "cap", "durag", "locks", "braids", "afro", "curly"]);
+      if (r() < 0.35) L.beard = pick(r, ["beard", "stubble", "goatee"]);
+      if (r() < 0.12) L.glasses = true;
+    }
+    list.forEach(k => {
+      if (/^s[0-5]$/.test(k)) L.skin = SKINS[+k[1]];
+      else if (HAIRC[k]) L.hairColor = HAIRC[k];
+      else if (["short", "fade", "buzz", "bald", "cap", "durag", "locks", "braids", "afro", "curly", "slick", "long", "bun"].includes(k)) L.hair = k;
+      else if (["beard", "stubble", "goatee"].includes(k)) L.beard = k;
+      else if (k.startsWith("top-") && TOPS[k.slice(4)]) L.top = TOPS[k.slice(4)];
+      else if (k.startsWith("cap-") && TOPS[k.slice(4)]) L.capColor = TOPS[k.slice(4)];
+      else if (k === "hood") L.hood = true;
+      else if (k === "glasses") L.glasses = true;
+      else if (k === "specs") L.specs = true;
+      else if (k === "mask") L.mask = true;
+      else if (k === "bandana") L.bandana = true;
+      else if (k === "chain") L.chain = true;
+      else if (k === "earring") L.earring = true;
+    });
+    if (known && !h.has("chain")) L.chain = r() < 0.3;
+    if (L.female) { L.beard = "none"; if (!["braids", "locks", "bun", "afro", "curly", "cap"].includes(L.hair)) L.hair = "long"; }
     if (L.capColor === L.top) L.capColor = "#111";
     return L;
   }
@@ -50,26 +70,37 @@
   // ---------- primitives ----------
   function px(c, x, y, col, w = 1, h = 1) { c.fillStyle = col; c.fillRect(x | 0, y | 0, w, h); }
 
-  // Tête 8x8 à (x,y). mode: "open" | "closed" | "side"
+  // Tête 8x8 à (x,y). eyes: "open" | "closed"
   function drawHead(c, x, y, L, eyes = "open", frame = 0) {
     const [sk, sh] = L.skin;
-    // cou
-    px(c, x + 3, y + 8, sh, 2, 1);
+    const hc = L.hairColor;
+    px(c, x + 3, y + 8, sh, 2, 1); // cou
     // visage
     px(c, x + 1, y + 1, sk, 6, 7);
-    px(c, x, y + 3, sk, 1, 3); px(c, x + 7, y + 3, sk, 1, 3); // oreilles
+    px(c, x, y + 3, sk, 1, 3); px(c, x + 7, y + 3, sk, 1, 3);
     px(c, x + 1, y + 7, sh, 6, 1);
+    if (L.mask) {
+      // cagoule : tout le visage couvert sauf la fente des yeux
+      const m = "#2b2b35";
+      px(c, x, y - 1, m, 8, 9); px(c, x - 1, y + 2, m, 1, 5); px(c, x + 8, y + 2, m, 1, 5);
+      px(c, x, y + 7, "#3a3a46", 8, 1); px(c, x + 2, y, "#ffffff1a", 3, 1);
+      px(c, x + 1, y + 3, sk, 6, 2);
+      if (eyes === "closed") { px(c, x + 1, y + 4, sh, 2, 1); px(c, x + 5, y + 4, sh, 2, 1); }
+      else { px(c, x + 1, y + 3, "#ece8e0", 2, 2); px(c, x + 5, y + 3, "#ece8e0", 2, 2); px(c, x + 2, y + 3, "#120c0a", 1, 2); px(c, x + 6, y + 3, "#120c0a", 1, 2); }
+      if (L.hood) { px(c, x - 1, y - 1, L.top, 10, 1); }
+      return;
+    }
     // cheveux
-    const hc = L.hairColor;
     switch (L.hair) {
       case "short": px(c, x + 1, y, hc, 6, 2); px(c, x, y + 1, hc, 1, 2); px(c, x + 7, y + 1, hc, 1, 2); break;
-      case "fade": px(c, x + 1, y, hc, 6, 2); px(c, x + 1, y + 2, sh, 1, 1); px(c, x + 6, y + 2, sh, 1, 1); break;
+      case "fade": px(c, x + 1, y, hc, 6, 2); px(c, x, y + 2, sh, 1, 1); px(c, x + 7, y + 2, sh, 1, 1); break;
+      case "buzz": px(c, x + 1, y, hc, 6, 1); px(c, x + 1, y + 1, sh, 6, 1); break;
+      case "slick": px(c, x, y - 1, hc, 8, 3); px(c, x + 2, y - 1, "#ffffff30", 4, 1); px(c, x + 7, y + 2, hc, 1, 1); break;
+      case "curly": px(c, x, y - 1, hc, 8, 3); for (let i = 0; i < 8; i += 2) px(c, x + i, y - 2, hc, 1, 1); px(c, x - 1, y + 1, hc, 1, 2); px(c, x + 8, y + 1, hc, 1, 2); break;
       case "bald": px(c, x + 2, y, sk, 4, 1); px(c, x + 2, y + 1, "#ffffff22", 2, 1); break;
       case "afro": px(c, x - 1, y - 2, hc, 10, 4); px(c, x - 1, y + 2, hc, 1, 3); px(c, x + 8, y + 2, hc, 1, 3); break;
-      case "cap":
-        px(c, x, y - 1, L.capColor, 8, 3); px(c, x + 6, y + 1, L.capColor, 4, 1); px(c, x + 2, y - 1, "#ffffff33", 2, 1); break;
-      case "durag":
-        px(c, x, y - 1, L.capColor, 8, 3); px(c, x - 1, y + 2, L.capColor, 1, 3 + (frame % 2)); break;
+      case "cap": px(c, x, y - 1, L.capColor, 8, 3); px(c, x + 6, y + 1, L.capColor, 4, 1); px(c, x + 2, y - 1, "#ffffff33", 2, 1); break;
+      case "durag": px(c, x, y - 1, L.capColor, 8, 3); px(c, x - 1, y + 2, L.capColor, 1, 3 + (frame % 2)); break;
       case "locks":
         px(c, x, y - 1, hc, 8, 3);
         for (let i = 0; i < 4; i++) { px(c, x - 1 + (i % 2), y + 2 + i, hc, 1, 1); px(c, x + 8 - (i % 2), y + 2 + i, hc, 1, 1); }
@@ -77,23 +108,31 @@
       case "braids":
         px(c, x, y, hc, 8, 2); for (let i = 1; i < 7; i += 2) px(c, x + i, y, "#ffffff22", 1, 2);
         px(c, x - 1, y + 2, hc, 1, 6); px(c, x + 8, y + 2, hc, 1, 6); break;
-      case "long":
-        px(c, x, y - 1, hc, 8, 3); px(c, x - 1, y + 1, hc, 2, 9); px(c, x + 7, y + 1, hc, 2, 9); break;
+      case "bun": px(c, x, y, hc, 8, 2); px(c, x + 2, y - 3, hc, 4, 3); px(c, x - 1, y + 1, hc, 1, 3); px(c, x + 8, y + 1, hc, 1, 3); break;
+      case "long": px(c, x, y - 1, hc, 8, 3); px(c, x - 1, y + 1, hc, 2, 9); px(c, x + 7, y + 1, hc, 2, 9); break;
     }
     if (L.hood) { px(c, x - 1, y - 1, L.top, 10, 2); px(c, x - 1, y + 1, L.top, 1, 8); px(c, x + 8, y + 1, L.top, 1, 8); }
-    // yeux
-    if (eyes === "closed") { px(c, x + 2, y + 4, "#1a1210", 2, 1); px(c, x + 5, y + 4, "#1a1210", 1, 1); }
-    else if (L.glasses) { px(c, x + 1, y + 3, "#0a0a0a", 6, 2); px(c, x + 2, y + 3, "#ffffff55", 1, 1); }
+    const browC = L.hair === "bald" || L.hair === "buzz" ? "#2a1d15" : hc;
+    // sourcils (ligne 2, séparés des yeux par une ligne de peau)
+    if (!L.glasses && L.hair !== "afro" && L.hair !== "slick" && L.hair !== "curly" && L.hair !== "cap" && L.hair !== "durag" && L.hair !== "locks" && L.hair !== "long" && !L.hood)
+      { px(c, x + 2, y + 2, browC, 2, 1); px(c, x + 5, y + 2, browC, 1, 1); }
+    // yeux : blanc + pupille, lisibles sur tous les teints
+    if (eyes === "closed") { px(c, x + 2, y + 4, "#1a1210", 2, 1); px(c, x + 5, y + 4, "#1a1210", 2, 1); }
+    else if (L.glasses) { px(c, x + 1, y + 3, "#0a0a0a", 6, 2); px(c, x + 2, y + 3, "#ffffff66", 1, 1); px(c, x + 5, y + 3, "#ffffff44", 1, 1); }
     else {
       const blink = frame % 23 === 0;
-      px(c, x + 2, y + 4, blink ? sh : "#1a1210", 1, blink ? 1 : 2);
-      px(c, x + 5, y + 4, blink ? sh : "#1a1210", 1, blink ? 1 : 2);
+      if (blink) { px(c, x + 2, y + 4, sh, 2, 1); px(c, x + 5, y + 4, sh, 2, 1); }
+      else { px(c, x + 2, y + 4, "#ece8e0", 1, 1); px(c, x + 5, y + 4, "#ece8e0", 1, 1); px(c, x + 3, y + 4, "#120c0a", 1, 1); px(c, x + 6, y + 4, "#120c0a", 1, 1); }
+      if (L.specs) { px(c, x + 1, y + 3, "#d8d8de", 3, 1); px(c, x + 5, y + 3, "#d8d8de", 2, 1); px(c, x + 4, y + 4, "#d8d8de", 1, 1); }
     }
-    if (L.mask) { px(c, x + 1, y + 5, "#111", 6, 3); }
-    else {
-      if (L.beard) { px(c, x + 1, y + 6, L.hairColor, 6, 2); px(c, x + 3, y + 6, sh, 2, 1); }
-      else px(c, x + 3, y + 6, sh, 2, 1);
-    }
+    if (L.earring) px(c, x, y + 6, "#f5d142", 1, 1);
+    // barbe / bouche
+    if (L.bandana) { px(c, x + 1, y + 5, "#b3263a", 6, 3); px(c, x + 2, y + 6, "#ffffff40", 1, 1); px(c, x + 5, y + 7, "#ffffff40", 1, 1); return; }
+    const bc = L.hair === "bald" || L.hair === "buzz" || L.hair === "cap" || L.hair === "durag" ? "#1d1410" : hc;
+    if (L.beard === "beard") { px(c, x + 1, y + 6, bc, 6, 2); px(c, x, y + 5, bc, 1, 1); px(c, x + 7, y + 5, bc, 1, 1); px(c, x + 3, y + 6, sh, 2, 1); }
+    else if (L.beard === "stubble") { px(c, x + 3, y + 6, sh, 2, 1); for (let i = 1; i < 7; i += 2) px(c, x + i, y + 7, bc, 1, 1); px(c, x + 2, y + 6, bc + "99", 1, 1); px(c, x + 5, y + 6, bc + "99", 1, 1); }
+    else if (L.beard === "goatee") { px(c, x + 3, y + 6, sh, 2, 1); px(c, x + 3, y + 7, bc, 2, 1); }
+    else px(c, x + 3, y + 6, sh, 2, 1);
   }
 
   // Corps complet. pose: "idle" | "mic" | "hype" | "phone"
