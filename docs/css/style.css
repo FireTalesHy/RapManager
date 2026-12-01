@@ -389,3 +389,5 @@ main.slide-l { animation: slideL .28s cubic-bezier(.2,.9,.3,1); }
 main.slide-r { animation: slideR .28s cubic-bezier(.2,.9,.3,1); }
 @keyframes slideL { from { transform: translateX(40px); opacity: .3; } }
 @keyframes slideR { from { transform: translateX(-40px); opacity: .3; } }
+
+.tag.prom { background: linear-gradient(135deg, #ffc94d2e, #ff4d8d2e); color: #ffd98a; border-color: #ffc94d55; }

@@ -268,3 +268,6 @@ window.RAPPERS_RAW = [
 "Doums|2015|Paris|Boom bap|30|82|58|2|45|40|",
 "Zuukou Mayzie|2017|Strasbourg|Cloud|30|74|62|4|60|45|s4,braids,top-yellow",
 ];
+
+/* Artistes « prometteurs » : tag 🌟 + potentiel +6. Ajoute un id (nom en minuscules, tirets). */
+window.PROMETTEURS = ["luther", "55asky", "gemroz", "a6el", "yvnnis", "bloodysanji", "d4lynn", "tkkf", "ptite-soeur", "rounhaa", "ziak", "laylow"];

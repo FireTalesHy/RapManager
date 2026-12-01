@@ -135,7 +135,7 @@ function parseRaw() {
     if (DB[id]) return;
     // Rythme = moyenne de projets sortis par an depuis le début de carrière
     const rate = Math.max(0.05, Math.round(+projects / Math.max(1, 2026 - +debut) * 100) / 100);
-    DB[id] = { id, name, debut: +debut, city, style, basePop: +pop, plume: +plume, hit: +hit, rate, projects: +projects, envie: +envie, ego: +ego, look: look || "", real: true };
+    DB[id] = { id, name, debut: +debut, city, style, basePop: +pop, plume: +plume, hit: +hit, rate, projects: +projects, envie: +envie, ego: +ego, look: look || "", real: true, prom: (window.PROMETTEURS || []).includes(id) };
   });
 }
 parseRaw();
@@ -207,9 +207,14 @@ function newGame(labelName, diff) {
   save();
 }
 function addGen(d) { S.gen.push(d); DB[d.id] = d; }
+const PROM_TAG = '<span class="tag prom">🌟 Prometteur</span>';
 function initWorld(d) {
-  if (S.w[d.id]) return;
-  S.w[d.id] = { pop: d.basePop, hype: ri(10, 40), mom: 0, plume: d.plume, hit: d.hit, pot: d.pot || clamp(Math.max(d.plume, d.hit) + ri(2, 10), 0, 99), cool: 0, lastRel: -99, owner: null };
+  if (S.w[d.id]) {
+    // artiste prometteur : potentiel +6 (appliqué une seule fois, même sur une ancienne sauvegarde)
+    if (d.prom && !S.w[d.id].promB) { S.w[d.id].pot = clamp(S.w[d.id].pot + 6, 0, 99); S.w[d.id].promB = 1; }
+    return;
+  }
+  S.w[d.id] = { pop: d.basePop, hype: ri(10, 40), mom: 0, plume: d.plume, hit: d.hit, pot: clamp((d.pot || clamp(Math.max(d.plume, d.hit) + ri(2, 10), 0, 99)) + (d.prom ? 6 : 0), 0, 99), promB: d.prom ? 1 : 0, cool: 0, lastRel: -99, owner: null };
 }
 const A = id => DB[id];
 const W = id => S.w[id];
@@ -838,7 +843,7 @@ function scrArtists() {
           <div class="scene" data-act="artist" data-id="${r.id}"><canvas class="px" data-scene="${r.id}" data-kind="${r.act}"></canvas><span class="lbl ${r.act}"><i></i>${ACTS[r.act].n}</span></div>
           <div style="min-width:0" data-act="artist" data-id="${r.id}">
             <div class="flex between"><b style="font-size:16px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.name)}</b><span class="flex" style="gap:5px"><span class="tag gold num" title="Note globale">${ovr(r.id)}</span><span class="tag acc num">#${S.ranks[r.id]}</span></span></div>
-            <div class="muted" style="font-size:12px">${a.style} · Pop ${Math.round(w.pop)} · ${r.tracks.length} sons</div>
+            <div class="muted" style="font-size:12px">${a.prom ? "🌟 " : ""}${a.style} · Pop ${Math.round(w.pop)} · ${r.tracks.length} sons</div>
             <div class="bars">${bar("Énergie", r.energy, eCol(r.energy))}${bar("Moral", r.morale, eCol(r.morale))}${bar("Hype", w.hype, "var(--accent)")}</div>
           </div>
         </div>
@@ -887,6 +892,7 @@ function scrMarket() {
     if (V.marketStyle !== "all" && a.style !== V.marketStyle) return false;
     if (V.marketUnlocked && S.label.rep < repNeeded(a.id)) return false;
     if (V.marketBudget && price(a.id) > S.label.cash) return false;
+    if (V.marketProm && !a.prom) return false;
     return true;
   });
   const key = { pop: a => -W(a.id).pop, cheap: a => price(a.id), rank: a => S.ranks[a.id], hot: a => -(W(a.id).pot - W(a.id).pop), rate: a => -a.rate };
@@ -901,6 +907,7 @@ function scrMarket() {
   if (V.marketStyle !== "all") active.push(["style", V.marketStyle]);
   if (V.marketUnlocked) active.push(["unlocked", "Signables"]);
   if (V.marketBudget) active.push(["budget", "Dans mon budget"]);
+  if (V.marketProm) active.push(["prom", "Prometteurs"]);
   if (V.marketSort !== "pop") active.push(["sort", sorts.find(x => x[0] === V.marketSort)[1]]);
   const chip = (act, v, on, label) => `<button class="chip ${on ? "on" : ""}" data-act="${act}" data-v="${v}">${label}</button>`;
   return `<h1 class="page">Mercato</h1><p class="sub">Les stars se débloquent avec ta réputation (${Math.round(S.label.rep)}).</p>
@@ -920,6 +927,7 @@ function scrMarket() {
       <div class="fsec">
         <div class="switch"><span>Signables maintenant<small>Réputation suffisante pour négocier</small></span><button class="tg ${V.marketUnlocked ? "on" : ""}" data-act="mtog" data-v="marketUnlocked"></button></div>
         <div class="switch"><span>Dans mon budget<small>Avance ≤ ta trésorerie (${fmtE(S.label.cash)})</small></span><button class="tg ${V.marketBudget ? "on" : ""}" data-act="mtog" data-v="marketBudget"></button></div>
+        <div class="switch"><span>🌟 Prometteurs seulement<small>Les artistes à fort potentiel repérés par le label</small></span><button class="tg ${V.marketProm ? "on" : ""}" data-act="mtog" data-v="marketProm"></button></div>
       </div>
       <div class="row-btns" style="margin-top:12px"><button class="btn" data-act="mreset">Réinitialiser</button><button class="btn white" data-act="mfilt">Voir ${total} artiste${total > 1 ? "s" : ""}</button></div>
     </div></div></div>
@@ -930,7 +938,7 @@ function scrMarket() {
       return `<div class="card tap ${locked ? "locked" : ""}" data-act="profile" data-id="${a.id}"><div class="artist">
         ${portrait(a.id)}
         <div class="info"><b>${esc(a.name)}</b><span>${a.style} · ${esc(a.city)} · ${a.real ? genLabel(a.debut) : "Talent fictif"}</span>
-          ${locked ? `<div class="lockline">🔒 Réputation ${need} requise</div>` : `<div class="tags"><span class="tag">Pop ${Math.round(w.pop)}</span><span class="tag">#${S.ranks[a.id]}</span><span class="tag">${String(a.rate).replace(".", ",")}/an</span>${!a.real ? `<span class="tag green">Potentiel ${w.pot >= 85 ? "★★★" : w.pot >= 72 ? "★★" : "★"}</span>` : ""}</div>`}</div>
+          ${locked ? `${a.prom ? `<div class="tags">${PROM_TAG}</div>` : ""}<div class="lockline">🔒 Réputation ${need} requise</div>` : `<div class="tags">${a.prom ? PROM_TAG : ""}<span class="tag">Pop ${Math.round(w.pop)}</span><span class="tag">#${S.ranks[a.id]}</span><span class="tag">${String(a.rate).replace(".", ",")}/an</span>${!a.real ? `<span class="tag green">Potentiel ${w.pot >= 85 ? "★★★" : w.pot >= 72 ? "★★" : "★"}</span>` : ""}</div>`}</div>
         <div class="right"><b class="num">${fmtE(price(a.id))}</b><small>avance</small></div>
       </div></div>`;
     }).join("") || `<div class="empty"><div class="e">🔍</div>Aucun artiste ne correspond.<br><button class="btn mt12" data-act="mreset">Réinitialiser les filtres</button></div>`}</div>
@@ -953,7 +961,7 @@ function scrCharts() {
         <div class="pos num">${rk}</div>
         <div class="mv ${d > 0 ? "up" : d < 0 ? "down" : "muted"}">${d > 0 ? "▲" + d : d < 0 ? "▼" + (-d) : "•"}</div>
         ${portrait(id)}
-        <div style="min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.name)}</b><span class="muted" style="font-size:11.5px">${a.style}${w.owner === "me" ? ` · <span class="grad-text" style="font-weight:700">${esc(S.label.name)}</span>` : ""}</span></div>
+        <div style="min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.name)}</b><span class="muted" style="font-size:11.5px">${a.prom ? "🌟 " : ""}${a.style}${w.owner === "me" ? ` · <span class="grad-text" style="font-weight:700">${esc(S.label.name)}</span>` : ""}</span></div>
         <div class="sc"><b class="num">${w.score.toFixed(1)}</b>pts</div>
       </div>`;
     }).join("") || `<div class="empty">Aucun artiste.</div>`}</div>
@@ -1067,7 +1075,7 @@ function artistHtml(id) {
   const disco = S.releases.filter(x => x.aid === id).sort((x, y) => y.week - x.week);
   return `<div class="foldable"><div class="scene"><canvas class="px" data-scene="${id}" data-kind="${r.act}"></canvas><span class="lbl ${r.act}"><i></i>${ACTS[r.act].lbl}</span></div>
     <div class="flex between mt12"><h2>${esc(a.name)}</h2><span class="tag acc num" style="font-size:13px">#${S.ranks[id]} live</span></div>
-    <div class="tags"><span class="tag">${a.style}</span><span class="tag">${esc(a.city)}</span><span class="tag">${a.real ? genLabel(a.debut) + " · depuis " + a.debut : "Talent fictif"}</span></div>
+    <div class="tags">${a.prom ? PROM_TAG : ""}<span class="tag">${a.style}</span><span class="tag">${esc(a.city)}</span><span class="tag">${a.real ? genLabel(a.debut) + " · depuis " + a.debut : "Talent fictif"}</span></div>
     <div class="statgrid">
       <div><small>Popularité</small><b class="num">${w.pop.toFixed(1)}</b></div>
       <div><small>Plume</small><b class="num">${Math.round(w.plume)}</b></div>
@@ -1126,7 +1134,7 @@ function profileHtml(id) {
   const kind = a.envie > 60 ? "studio" : "libre";
   return `<div class="scene"><canvas class="px" data-scene="${id}" data-kind="${kind}"></canvas><span class="lbl"><i style="background:var(--accent)"></i>${a.real ? genLabel(a.debut) : "Talent repéré"}</span></div>
     <div class="flex between mt12"><h2>${esc(a.name)}</h2><span class="tag acc num" style="font-size:13px">#${S.ranks[id]}</span></div>
-    <div class="tags"><span class="tag">${a.style}</span><span class="tag">${esc(a.city)}</span>${a.real ? `<span class="tag">Depuis ${a.debut}</span>` : `<span class="tag green">Fictif</span>`}</div>
+    <div class="tags">${a.prom ? PROM_TAG : ""}<span class="tag">${a.style}</span><span class="tag">${esc(a.city)}</span>${a.real ? `<span class="tag">Depuis ${a.debut}</span>` : `<span class="tag green">Fictif</span>`}</div>
     <div class="statgrid">
       <div><small>Popularité</small><b class="num">${w.pop.toFixed(1)}</b></div>
       <div><small>Plume</small><b class="num">${Math.round(w.plume)}</b></div>
@@ -1539,10 +1547,10 @@ const ACT = {
   mtog(d) { VIEW[d.v] = !VIEW[d.v]; VIEW.marketLimit = 40; SFX.play(VIEW[d.v] ? "toggle-switch-on" : "toggle-switch-off"); render(); },
   mclear(d) {
     if (d.v === "gen") VIEW.marketGen = "all"; else if (d.v === "style") VIEW.marketStyle = "all";
-    else if (d.v === "unlocked") VIEW.marketUnlocked = false; else if (d.v === "budget") VIEW.marketBudget = false; else if (d.v === "sort") VIEW.marketSort = "pop";
+    else if (d.v === "unlocked") VIEW.marketUnlocked = false; else if (d.v === "budget") VIEW.marketBudget = false; else if (d.v === "prom") VIEW.marketProm = false; else if (d.v === "sort") VIEW.marketSort = "pop";
     SFX.play("tap-ui-tick"); render();
   },
-  mreset() { Object.assign(VIEW, { marketGen: "all", marketStyle: "all", marketSort: "pop", marketUnlocked: false, marketBudget: false, marketQ: "", marketLimit: 40 }); SFX.play("toggle-switch-off"); render(); },
+  mreset() { Object.assign(VIEW, { marketGen: "all", marketStyle: "all", marketSort: "pop", marketUnlocked: false, marketBudget: false, marketProm: false, marketQ: "", marketLimit: 40 }); SFX.play("toggle-switch-off"); render(); },
   mstyle(d) { VIEW.marketStyle = d.v; VIEW.marketLimit = 40; SFX.play("tap-ui-tick"); render(); },
   msort(d) { VIEW.marketSort = d.v; SFX.play("tap-ui-tick"); render(); },
   mmore() { VIEW.marketLimit += 40; render(); },
