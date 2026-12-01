@@ -204,6 +204,7 @@ function newGame(labelName, diff) {
   ra.tracks = [mkTrack(first.id, 58), mkTrack(first.id, 54)];
   news("🏷️", `${S.label.name} est né. ${first.name} est ta première signature.`);
   computeRanks(); computeRanks();
+  S.popYear = {}; Object.keys(S.w).forEach(x => S.popYear[x] = S.w[x].pop);
   save();
 }
 function addGen(d) { S.gen.push(d); DB[d.id] = d; }
@@ -392,14 +393,29 @@ function nextWeekInner() {
 
   // --- monde (PNJ)
   const yrs = S.week / 52;
+  let shockNews = 0;
   Object.keys(S.w).forEach(id => {
     const w = S.w[id], a = DB[id];
     if (!a) return;
     w.hype = Math.max(0, w.hype * 0.96);
     w.mom = w.mom * 0.7;
-    if (w.owner === "me") return;
+    // chocs aléatoires : buzz des petits, chutes des gros, rares bad buzz énormes
+    w.shift = (w.shift || 0) * 0.996;
+    const mine = w.owner === "me", k = mine ? 0.5 : 1;
+    if (w.pop < 55 && Math.random() < 0.0035 * k) {
+      const x = rnd(6, 15); w.shift += x; w.pop = clamp(w.pop + x * 0.6, 1, 100); w.hype = Math.min(100, w.hype + 30);
+      if ((mine || w.pop > 35) && !shockNews) { shockNews = 1; news("📈", `${a.name} buzze de nulle part : +${Math.round(x * 0.6)} de popularité.`); }
+    } else if (w.pop >= 70 && Math.random() < 0.003 * k) {
+      const x = rnd(4, 9); w.shift -= x; w.pop = clamp(w.pop - x * 0.5, 1, 100);
+      if (mine || !shockNews) { shockNews = 1; news("📉", `${a.name} perd du terrain : −${Math.round(x * 0.5)} de popularité.`); }
+    } else if (w.pop > 40 && Math.random() < 0.0003 * k) {
+      const x = rnd(15, 28); w.shift -= x; w.pop = clamp(w.pop - x * 0.7, 1, 100); w.mom = 0; w.hype = 0;
+      news("💥", `Énorme bad buzz pour ${a.name} : −${Math.round(x * 0.7)} de popularité, les écoutes s'effondrent.`);
+      if (mine) { S.label.rep = clamp(S.label.rep - 3, 0, 100); toast(`Bad buzz pour ${a.name} !`, "💥"); }
+    }
+    if (mine) return;
     const drift = a.debut < 2010 ? 1.1 : a.debut < 2018 ? 0.5 : (a.real ? -0.9 : -0.3);
-    const target = clamp(a.basePop - yrs * drift, 3, 99);
+    const target = clamp(a.basePop - yrs * drift + w.shift, 3, 99);
     w.pop = clamp(w.pop + (target - w.pop) * 0.03 + rnd(-0.25, 0.25), 1, 100);
     const activity = a.envie > 15 ? 1 : 0.2;
     if (Math.random() < a.rate / 52 * activity && S.week - w.lastRel > 8) {
@@ -480,7 +496,7 @@ function nextWeekInner() {
   }
 
   // événements aléatoires
-  if (S.roster.length && Math.random() < 0.13 && S.tut.done) modalQueue.push({ type: "event" });
+  if (S.roster.length && Math.random() < 0.18 && S.tut.done) modalQueue.push({ type: "event" });
   certEvents.forEach(ce => modalQueue.push({ type: "cert", ...ce }));
 
   // fin d'année
@@ -638,20 +654,86 @@ function achHtml() {
 // ---------------------------------------------------------------- événements
 function randomEvent() {
   const r = pickR(S.roster);
-  const a = A(r.id), w = W(r.id);
+  const id = r.id, a = A(id), w = W(id);
+  const nm = a.name;
+  const chance = p => Math.random() < p;
+  const P = v => clamp(v, 0, 100);
+  const badBuzz = (k) => { const x = Math.round(k * (0.7 + Math.random() * 0.6)); w.pop = clamp(w.pop - x, 1, 100); w.hype = 0; w.mom = 0; S.label.rep = clamp(S.label.rep - k / 4, 0, 100); return x; };
+  const others = S.roster.filter(x => x.id !== id);
+  const rival = () => { const pool = S.rankList.slice(0, 60).filter(x => S.w[x].owner !== "me"); return pickR(pool); };
   const evs = [
-    () => ({ t: "Buzz sur TikTok", e: "📈", d: `Un extrait de ${a.name} explose sur les réseaux.`, ch: [{ l: "Profiter de la vague", f: () => { w.hype = clamp(w.hype + 25, 0, 100); w.pop = clamp(w.pop + 2, 0, 100); return "Hype +25, popularité +2"; } }] }),
-    () => ({ t: "Clash en vue", e: "🥊", d: `Un rappeur s'en prend à ${a.name} dans un freestyle.`, ch: [
-      { l: "Répondre (diss track)", f: () => { if (Math.random() < 0.6) { w.hype = clamp(w.hype + 30, 0, 100); w.pop = clamp(w.pop + 3, 0, 100); return "Réponse validée par le public ! Hype +30"; } w.pop = Math.max(1, w.pop - 2); r.morale -= 10; return "Le clash tourne mal… popularité −2"; } },
-      { l: "Ignorer", f: () => { r.morale -= 5; return "Ton artiste fulmine un peu (moral −5)."; } }] }),
-    () => { const fee = Math.round(3000 + w.pop * w.pop * 25); return { t: "Partenariat marque", e: "👟", d: `Une marque de streetwear veut ${a.name} pour une campagne.`, ch: [{ l: `Accepter (+${fmtE(fee)})`, f: () => { S.label.cash += fee; w.hype = clamp(w.hype + 6, 0, 100); return `+${fmtE(fee)}`; } }, { l: "Refuser", f: () => { r.morale += 4; return "Ton artiste apprécie de rester authentique."; } }] }; },
-    () => { const p = price(r.id) * 1.8; return { t: "Offre de rachat", e: "💼", d: `Une major propose ${fmtE(p)} pour racheter le contrat de ${a.name}.`, ch: [{ l: "Vendre", f: () => { S.label.cash += p; releaseArtist(r.id, true); return `+${fmtE(p)}. ${a.name} quitte le label.`; } }, { l: "Garder", f: () => { r.morale += 8; return "Ton artiste est touché par ta confiance (moral +8)."; } }] }; },
-    () => ({ t: "Fuite de sons", e: "💧", d: `Des maquettes de ${a.name} ont fuité sur internet.`, ch: [{ l: "Mince…", f: () => { const n = Math.min(r.tracks.length, 2); r.tracks.sort((x, y) => y.q - x.q).splice(0, n); w.hype += 5; return n ? `${n} son(s) perdu(s), mais la hype monte un peu.` : "Rien de grave."; } }] }),
-    () => { const fee = Math.round(5000 + w.pop * 900); return { t: "Festival", e: "🎪", d: `${a.name} est invité sur un gros festival d'été.`, ch: [{ l: `Y aller (+${fmtE(fee)})`, f: () => { S.label.cash += fee; r.energy -= 15; w.hype = clamp(w.hype + 15, 0, 100); w.pop = clamp(w.pop + 1, 0, 100); return `+${fmtE(fee)}, hype +15`; } }, { l: "Décliner", f: () => "OK." }] }; },
-    () => { const star = S.rankList.slice(0, 30).filter(id => S.w[id].owner !== "me"); const sid = pickR(star); const cst = Math.round(20000 + W(sid).pop * 600); return { t: "Featuring de star", e: "🤝", d: `${A(sid).name} accepte un feat avec ${a.name} contre ${fmtE(cst)}.`, ch: [{ l: "Payer le feat", f: () => { if (S.label.cash < cst) return "Pas assez de fonds…"; S.label.cash -= cst; r.tracks.push(mkTrack(r.id, Math.max(trackQuality(r), W(sid).hit))); w.pop = clamp(w.pop + 2.5, 0, 100); w.hype = clamp(w.hype + 20, 0, 100); return "Un son très fort ajouté au stock ! Popularité +2,5"; } }, { l: "Non merci", f: () => "OK." }] }; },
-    () => ({ t: "Inspiration", e: "✨", d: `${a.name} est dans une phase d'inspiration folle.`, ch: [{ l: "Génial", f: () => { r.morale = clamp(r.morale + 15, 0, 100); r.tracks.push(mkTrack(r.id, trackQuality(r) + 10)); return "Moral +15 et un nouveau son de qualité."; } }] }),
+    () => ({ t: "Buzz sur TikTok", e: "📈", scene: "promo", d: `Un extrait de ${nm} explose sur les réseaux. Tout le monde danse dessus.`, ch: [
+      { l: "Profiter de la vague (sortir le son en urgence)", f: () => { w.hype = P(w.hype + 25); w.pop = clamp(w.pop + 2, 0, 100); return "La vague est prise : hype +25, popularité +2."; } },
+      { l: "Garder le mystère", f: () => { w.hype = P(w.hype + 10); r.morale = P(r.morale + 5); return "Le public en redemande. Hype +10, moral +5."; } }] }),
+    () => { const rv = rival(); return { t: "Clash en vue", e: "🥊", scene: "clash", b: rv, d: `${A(rv).name} s'en prend à ${nm} dans un freestyle. Les réseaux attendent une réponse.`, ch: [
+      { l: "Répondre avec un diss track", f: () => { if (chance(0.6)) { w.hype = P(w.hype + 30); w.pop = clamp(w.pop + 3, 0, 100); return "Réponse validée par le public ! Hype +30, popularité +3."; } const x = badBuzz(8); r.morale = P(r.morale - 10); return `Le clash tourne mal… popularité −${x}, moral −10.`; } },
+      { l: "Ignorer avec classe", f: () => { r.morale = P(r.morale - 5); S.label.rep = clamp(S.label.rep + 1, 0, 100); return "Ton artiste fulmine (moral −5), mais le label gagne en respect (+1 réputation)."; } }] }; },
+    () => ({ t: "Plateau télé polémique", e: "📺", scene: "tv", d: `Une émission de débat invite ${nm} face à un chroniqueur qui déteste le rap.`, ch: [
+      { l: "Accepter le débat", f: () => { if (chance(0.55)) { w.hype = P(w.hype + 25); w.pop = clamp(w.pop + 2, 0, 100); return "Il retourne le plateau, la séquence fait le tour d'internet. Hype +25."; } const x = badBuzz(7); r.morale = P(r.morale - 8); return `Phrase sortie de son contexte, polémique. Popularité −${x}.`; } },
+      { l: "Refuser poliment", f: () => { w.hype = P(w.hype - 3); return "Rien ne se passe. Hype −3."; } }] }),
+    () => ({ t: "Soirée la veille du studio", e: "🪩", scene: "club", d: `${nm} veut sortir en boîte toute la nuit… alors que la séance de demain est cruciale.`, ch: [
+      { l: "Le laisser sortir", f: () => { r.morale = P(r.morale + 10); r.energy = P(r.energy - 20); if (chance(0.3)) { w.hype = P(w.hype + 12); return "Photos de soirée virales : hype +12, mais énergie −20."; } return "Il revient lessivé : moral +10, énergie −20."; } },
+      { l: "Interdire la sortie", f: () => { r.morale = P(r.morale - 8); r.energy = P(r.energy + 5); return "Il boude au studio : moral −8."; } },
+      { l: "Organiser la soirée au label (5 k€)", f: () => { if (S.label.cash < 5000) return "Pas assez de fonds…"; S.label.cash -= 5000; r.morale = P(r.morale + 12); w.hype = P(w.hype + 5); return "Soirée privée réussie : moral +12, hype +5."; } }] }),
+    () => { const fee = Math.round(20000 + w.pop * w.pop * 30); return { t: "Pub pour des paris en ligne", e: "🎰", scene: "deal", d: `Un site de paris sportifs propose ${fmtE(fee)} pour que ${nm} tourne une pub.`, ch: [
+      { l: `Accepter (+${fmtE(fee)})`, f: () => { S.label.cash += fee; S.label.rep = clamp(S.label.rep - 3, 0, 100); if (chance(0.25)) { const x = badBuzz(5); return `L'argent rentre, mais les fans crient au vendu. Popularité −${x}.`; } return `+${fmtE(fee)}, réputation −3.`; } },
+      { l: "Refuser", f: () => { S.label.rep = clamp(S.label.rep + 1, 0, 100); r.morale = P(r.morale + 3); return "Intègre. Réputation +1, moral +3."; } }] }; },
+    () => { const cost = Math.round(15000 + w.pop * 300); return { t: "Contrôle qui dégénère", e: "🚓", scene: "police", d: `Une vidéo de ${nm} en garde à vue circule partout. Les médias s'emballent.`, ch: [
+      { l: `Payer un gros avocat (${fmtE(cost)})`, f: () => { if (S.label.cash < cost) { const x = badBuzz(6); return `Pas les moyens… l'affaire traîne. Popularité −${x}.`; } S.label.cash -= cost; r.morale = P(r.morale + 5); return "Libéré dans la soirée, l'affaire est classée."; } },
+      { l: "Communiqué d'excuses", f: () => { w.pop = clamp(w.pop - 2, 1, 100); w.hype = P(w.hype + 5); return "Ça passe, mais l'image en prend un coup. Popularité −2."; } },
+      { l: "Assumer et en faire un son", f: () => { if (chance(0.5)) { w.hype = P(w.hype + 30); w.pop = clamp(w.pop + 3, 0, 100); r.tracks.push(mkTrack(id, Math.max(trackQuality(r), 78))); return "Le son devient un hymne : hype +30 et un titre fort ajouté au stock."; } const x = badBuzz(10); return `Énorme bad buzz : popularité −${x}, la réputation du label chute.`; } }] }; },
+    () => ({ t: "Coup de mou", e: "🌧️", scene: "rain", d: `${nm} traverse une mauvaise passe. Il ne répond plus au téléphone.`, ch: [
+      { l: "Lui donner 2 semaines de pause", f: () => { r.forced = 2; r.morale = P(r.morale + 20); return "Il souffle un peu : moral +20, 2 semaines de repos."; } },
+      { l: "Le pousser au studio quand même", f: () => { if (chance(0.6)) { r.tracks.push(mkTrack(id, Math.max(trackQuality(r) + 15, 70))); r.morale = P(r.morale - 5); return "Il pose un son déchirant (qualité élevée), mais reste fragile."; } r.morale = P(r.morale - 15); return "Ça ne sort pas. Moral −15."; } },
+      { l: "Payer un psy (8 k€)", f: () => { if (S.label.cash < 8000) return "Pas assez de fonds…"; S.label.cash -= 8000; r.morale = P(r.morale + 30); return "Il remonte la pente : moral +30."; } }] }),
+    () => { if (!others.length) return null; const o = pickR(others); const b = A(o.id); return { t: "Embrouille au label", e: "😤", scene: "clash", b: o.id, d: `${nm} et ${b.name} se prennent la tête en studio. L'ambiance est électrique.`, ch: [
+      { l: `Donner raison à ${nm}`, f: () => { r.morale = P(r.morale + 10); o.morale = P(o.morale - 20); return `${nm} est ravi, ${b.name} beaucoup moins (moral −20).`; } },
+      { l: "Médiation au resto (10 k€)", f: () => { if (S.label.cash < 10000) return "Pas assez de fonds…"; S.label.cash -= 10000; r.morale = P(r.morale + 5); o.morale = P(o.morale + 5); return "Réconciliation autour d'une table : moral +5 pour les deux."; } },
+      { l: "Laisser éclater en public", f: () => { w.hype = P(w.hype + 25); W(o.id).hype = P(W(o.id).hype + 25); r.morale = P(r.morale - 10); o.morale = P(o.morale - 10); return "Le public adore les embrouilles : hype +25 pour les deux, moral −10."; } }] }; },
+    () => ({ t: "Fan en malaise", e: "🚑", scene: "concert", d: `En plein concert de ${nm}, un fan fait un malaise dans la fosse.`, ch: [
+      { l: "Arrêter le concert", f: () => { S.label.rep = clamp(S.label.rep + 2, 0, 100); w.pop = clamp(w.pop + 1, 0, 100); return "Geste salué partout : réputation +2, popularité +1."; } },
+      { l: "Continuer le show", f: () => { if (chance(0.35)) { const x = badBuzz(5); return `La vidéo choque : popularité −${x}.`; } w.hype = P(w.hype + 5); return "Personne n'a rien vu, le show était fou. Hype +5."; } }] }),
+    () => { const cost = Math.round(20000 + w.pop * 400); return { t: "Instru d'un beatmaker star", e: "🎹", scene: "studio", d: `Un beatmaker très demandé propose une prod exclusive à ${nm} pour ${fmtE(cost)}.`, ch: [
+      { l: `Acheter (${fmtE(cost)})`, f: () => { if (S.label.cash < cost) return "Pas assez de fonds…"; S.label.cash -= cost; r.tracks.push(mkTrack(id, Math.max(trackQuality(r) + 18, 82))); return "Une bombe en stock (qualité très élevée) !"; } },
+      { l: "Négocier", f: () => { if (chance(0.5) && S.label.cash >= cost / 2) { S.label.cash -= Math.round(cost / 2); r.tracks.push(mkTrack(id, Math.max(trackQuality(r) + 12, 75))); return `Deal à ${fmtE(cost / 2)} : un très bon son ajouté.`; } return "Il refuse et vend l'instru à un rival."; } },
+      { l: "Refuser", f: () => "Tant pis." }] }; },
+    () => ({ t: "Ghostwriter", e: "✍️", scene: "deal", d: `${nm} est en panne d'inspiration. Un auteur discret propose d'écrire pour lui.`, ch: [
+      { l: "Accepter (12 k€)", f: () => { if (S.label.cash < 12000) return "Pas assez de fonds…"; S.label.cash -= 12000; w.plume = Math.min(99, w.plume + 3); if (chance(0.2)) { const x = badBuzz(9); return `Le secret fuite : « il n'écrit pas ses textes ». Popularité −${x}.`; } return "Personne ne saura rien. Plume +3."; } },
+      { l: "Il écrira lui-même", f: () => { r.morale = P(r.morale + 4); return "Fierté intacte : moral +4."; } }] }),
+    () => ({ t: "Challenge viral", e: "📱", scene: "promo", d: `Une marque veut que ${nm} lance un challenge de danse sur TikTok.`, ch: [
+      { l: "Faire le challenge", f: () => { w.hype = P(w.hype + 20); if (a.ego > 65) { r.morale = P(r.morale - 8); return "Hype +20, mais il trouve ça humiliant (moral −8)."; } return "Hype +20 !"; } },
+      { l: "Rester authentique", f: () => { r.morale = P(r.morale + 5); return "Moral +5."; } }] }),
+    () => { const fee = Math.round(3000 + w.pop * w.pop * 25); return { t: "Partenariat marque", e: "👟", scene: "deal", d: `Une marque de streetwear veut ${nm} pour une campagne.`, ch: [
+      { l: `Accepter (+${fmtE(fee)})`, f: () => { S.label.cash += fee; w.hype = P(w.hype + 6); return `+${fmtE(fee)}, hype +6.`; } },
+      { l: "Refuser", f: () => { r.morale = P(r.morale + 4); return "Ton artiste apprécie de rester authentique."; } }] }; },
+    () => { const pr = price(id) * 1.8; return { t: "Offre de rachat", e: "💼", scene: "deal", d: `Une major propose ${fmtE(pr)} pour racheter le contrat de ${nm}.`, ch: [
+      { l: "Vendre", f: () => { S.label.cash += pr; releaseArtist(id, true); return `+${fmtE(pr)}. ${nm} quitte le label.`; } },
+      { l: "Garder", f: () => { r.morale = P(r.morale + 8); return "Ton artiste est touché par ta confiance (moral +8)."; } }] }; },
+    () => ({ t: "Fuite de sons", e: "💧", scene: "promo", d: `Des maquettes de ${nm} ont fuité sur internet.`, ch: [
+      { l: "Porter plainte", f: () => { const n = Math.min(r.tracks.length, 2); r.tracks.sort((x, y) => y.q - x.q).splice(0, n); return n ? `${n} son(s) perdu(s).` : "Rien de grave."; } },
+      { l: "Assumer et sortir un Empty the bin surprise", f: () => { const n = Math.min(r.tracks.length, 3); r.tracks.sort((x, y) => x.q - y.q).splice(0, n); w.hype = P(w.hype + 15); return `${n} son(s) lâché(s) aux fans : hype +15.`; } }] }),
+    () => { const fee = Math.round(5000 + w.pop * 900); return { t: "Festival", e: "🎪", scene: "concert", d: `${nm} est invité sur un gros festival d'été.`, ch: [
+      { l: `Y aller (+${fmtE(fee)})`, f: () => { S.label.cash += fee; r.energy = P(r.energy - 15); w.hype = P(w.hype + 15); w.pop = clamp(w.pop + 1, 0, 100); return `+${fmtE(fee)}, hype +15.`; } },
+      { l: "Décliner", f: () => "OK." }] }; },
+    () => { const sid = rival(); const cst = Math.round(20000 + W(sid).pop * 600); return { t: "Featuring de star", e: "🤝", scene: "clash", b: sid, d: `${A(sid).name} accepte un feat avec ${nm} contre ${fmtE(cst)}.`, ch: [
+      { l: "Payer le feat", f: () => { if (S.label.cash < cst) return "Pas assez de fonds…"; S.label.cash -= cst; r.tracks.push(mkTrack(id, Math.max(trackQuality(r), W(sid).hit))); w.pop = clamp(w.pop + 2.5, 0, 100); w.hype = P(w.hype + 20); return "Un son très fort ajouté au stock ! Popularité +2,5."; } },
+      { l: "Non merci", f: () => "OK." }] }; },
+    () => ({ t: "Inspiration", e: "✨", scene: "studio", d: `${nm} est dans une phase d'inspiration folle.`, ch: [
+      { l: "Le laisser créer", f: () => { r.morale = P(r.morale + 15); r.tracks.push(mkTrack(id, trackQuality(r) + 10)); return "Moral +15 et un nouveau son de qualité."; } }] }),
   ];
-  return pickR(evs)();
+  let ev = null;
+  for (let i = 0; i < 6 && !ev; i++) ev = pickR(evs)();
+  if (!ev) return null;
+  ev.a = ev.a || id;
+  return ev;
+}
+
+function evHtml(ev, res) {
+  return `<div class="scene evscene"><canvas class="px" data-scene="${ev.a}" data-kind="${ev.scene || "libre"}" ${ev.b ? `data-scene2="${ev.b}"` : ""}></canvas><span class="lbl"><i style="background:var(--gold)"></i>${res ? "Dénouement" : "Événement"}</span></div>
+    <div class="flex mt12" style="gap:10px"><span style="font-size:30px">${ev.e}</span><h2 style="margin:0">${esc(ev.t)}</h2></div>
+    <p class="muted">${esc(ev.d)}</p>
+    ${res ? `<div class="card evres"><p style="margin:0">${esc(res)}</p></div><button class="btn pri block mt12" data-act="closesheet">Continuer</button>`
+      : `<div style="display:grid;gap:8px;margin-top:14px">${ev.ch.map((c, i) => `<button class="btn ${i === 0 ? "pri" : ""} block" data-act="evchoice" data-i="${i}">${esc(c.l)}</button>`).join("")}</div>`}`;
 }
 
 function releaseArtist(id, silent) {
@@ -757,7 +839,8 @@ function hydrate(root) {
   });
   $$("canvas[data-scene]", root).forEach(cv => {
     const a = A(cv.dataset.scene); if (!a) return;
-    Pixel.mountScene(cv, cv.dataset.kind || "libre", Pixel.lookFor(a.name, a.look));
+    const b2 = cv.dataset.scene2 && A(cv.dataset.scene2);
+    Pixel.mountScene(cv, cv.dataset.kind || "libre", Pixel.lookFor(a.name, a.look), b2 ? Pixel.lookFor(b2.name, b2.look) : null);
   });
   $$("canvas[data-cover]", root).forEach(cv => {
     const a = A(cv.dataset.cover); if (!a) return;
@@ -1021,10 +1104,10 @@ function flushModals() {
   } else if (m.type === "event") {
     if (!S.roster.length) return flushModals();
     const ev = randomEvent();
+    if (!ev) return flushModals();
     SFX.play("notification-gentle-bell");
     window.__ev = ev;
-    openSheet(`<div style="font-size:42px">${ev.e}</div><h2>${ev.t}</h2><p class="muted">${esc(ev.d)}</p>
-      <div style="display:grid;gap:8px;margin-top:16px">${ev.ch.map((c, i) => `<button class="btn ${i === 0 ? "pri" : ""} block" data-act="evchoice" data-i="${i}">${esc(c.l)}</button>`).join("")}</div>`, { locked: true });
+    openSheet(evHtml(ev), { locked: true });
   } else if (m.type === "renew") {
     const r = rosterOf(m.id); if (!r) return flushModals();
     openSheet(renewHtml(m.id), { locked: true });
@@ -1038,11 +1121,17 @@ function flushModals() {
     const top = Object.entries(S.yearStats).sort((a, b) => b[1] - a[1]).map(x => x[0]).filter(id => DB[id]).slice(0, 10);
     const mineIds = S.roster.map(r => r.id);
     const mine = top.find(id => mineIds.includes(id)) || (mineIds.length ? mineIds.slice().sort((a, b) => S.ranks[a] - S.ranks[b])[0] : null);
-    const pal = { year: m.year, top: top.length ? top : S.rankList.slice(0, 10), mine, mineRank: mine ? S.ranks[mine] : null, best: S.yearBest };
+    const start = S.popYear || {};
+    const deltas = Object.keys(S.w).filter(x => DB[x] && start[x] !== undefined).map(x => [x, S.w[x].pop - start[x]]).sort((p1, p2) => p2[1] - p1[1]);
+    const riser = deltas[0], faller = deltas[deltas.length - 1];
+    const pal = { year: m.year, top: top.length ? top : S.rankList.slice(0, 10), mine, mineRank: mine ? S.ranks[mine] : null, best: S.yearBest,
+      riser: riser && riser[1] > 2 ? [riser[0], Math.round(riser[1])] : null, faller: faller && faller[1] < -2 ? [faller[0], Math.round(faller[1])] : null };
+    S.popYear = {}; Object.keys(S.w).forEach(x => S.popYear[x] = S.w[x].pop);
     S.palmares.push(pal); S.yearStats = {}; S.yearBest = null; save();
     SFX.play("level-up"); confetti();
     openSheet(`<div class="center"><div class="tag gold" style="margin-bottom:8px">BILAN ${m.year}</div><h2>L'année ${m.year} en rap FR</h2></div>
       <div class="card mt12">${pal.top.slice(0, 5).map((id, i) => `<div class="rank ${W(id).owner === "me" ? "mine" : ""}"><div class="pos num">${i + 1}</div><div></div>${portrait(id)}<div><b>${esc(A(id).name)}</b><div class="muted" style="font-size:11.5px">${A(id).style}</div></div><div class="sc">${i === 0 ? "👑" : ""}</div></div>`).join("")}</div>
+      ${pal.riser || pal.faller ? `<div class="grid2">${pal.riser ? `<div class="kpi"><small>🚀 Révélation</small><b style="font-size:15px">${esc(A(pal.riser[0]).name)}</b><div class="delta up">+${pal.riser[1]} pop</div></div>` : "<div></div>"}${pal.faller ? `<div class="kpi"><small>📉 Chute de l'année</small><b style="font-size:15px">${esc(A(pal.faller[0]).name)}</b><div class="delta down">${pal.faller[1]} pop</div></div>` : ""}</div>` : ""}
       ${pal.best ? `<div class="card"><small class="muted">Meilleur projet du label</small><div><b>${esc(pal.best.title)}</b> — ${esc(A(pal.best.aid).name)} · ${fmtN(pal.best.total)} ventes</div></div>` : ""}
       <button class="btn pri block mt16" data-act="closesheet">Attaquer ${m.year + 1}</button>`);
   } else if (m.type === "n1") {
@@ -1591,9 +1680,13 @@ const ACT = {
   "rel-go"() { doRelease(); },
   evchoice(d) {
     const ev = window.__ev; if (!ev) return;
+    if (ev.done) return;
     const res = ev.ch[+d.i].f();
+    ev.done = true;
     S.roster.forEach(r => { r.energy = clamp(r.energy, 0, 100); r.morale = clamp(r.morale, 0, 100); });
-    save(); closeSheet(); render(); toast(res, ev.e);
+    news(ev.e, `${ev.t} — ${A(ev.a) ? A(ev.a).name + " : " : ""}${res}`);
+    save(); render(); updateSheet(evHtml(ev, res));
+    SFX.play(/−|bad buzz|chute/i.test(res) ? "error-soft-thud" : "success-subtle-ping");
   },
   renew(d) {
     const r = rosterOf(d.id); S.label.cash -= +d.adv;
@@ -1692,5 +1785,5 @@ document.addEventListener("backbutton", () => { if (sheetOpen()) closeSheet(); }
 // ---------------------------------------------------------------- boot
 if (load()) { render(); } else renderStart();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-window.__RM = { get S() { return S; }, nextWeek, ACT };
+window.__RM = { get S() { return S; }, nextWeek, ACT, forceEvent() { modalQueue.push({ type: "event" }); flushModals(); } };
 })();

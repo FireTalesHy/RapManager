@@ -352,14 +352,92 @@
       }
       px(c, 0, 36, "#2a2a3d", W, 12); px(c, 0, 36, "#3a3a52", W, 1);
       drawRapper(c, 26, 12, L, "idle", f);
-    }
+    },
+
+    // ---------- scènes d'événements ----------
+    clash(c, L, f, L2) {
+      px(c, 0, 0, "#2a0d18", 32, H); px(c, 32, 0, "#0d1530", 32, H);
+      for (let i = 0; i < 8; i++) px(c, (i * 9 + f * 3) % 64, (i * 13) % 30, "#ffffff10", 1, 1);
+      px(c, 0, 37, "#140a10", W, 11);
+      drawRapper(c, 6, 12, L, "mic", f);
+      if (L2) { c.save(); c.translate(64, 0); c.scale(-1, 1); drawRapper(c, 6, 12, L2, "mic", f + 2); c.restore(); }
+      else { px(c, 44, 18, "#00000088", 12, 20); }
+      if (f % 6 < 4) {
+        const y0 = 6;
+        px(c, 31, y0, "#ffe14d", 3, 4); px(c, 29, y0 + 4, "#ffe14d", 4, 3); px(c, 31, y0 + 7, "#ffe14d", 3, 4); px(c, 30, y0 + 11, "#ffe14d", 2, 3);
+        px(c, 32, y0 + 1, "#fff", 1, 2);
+      }
+      for (let i = 0; i < 3; i++) { const t = (f + i * 5) % 15; px(c, 22 + t, 14 + i * 4, "#ff4d5e", 2, 1); px(c, 42 - t, 16 + i * 4, "#4d9bff", 2, 1); }
+    },
+    club(c, L, f) {
+      px(c, 0, 0, "#150a24", W, H);
+      const cols = ["#ff4d8d", "#8b6cff", "#2ee6a6", "#ffc94d"];
+      for (let i = 0; i < 14; i++) px(c, (i * 11 + f * 2) % 64, (i * 7 + f) % 26, cols[(i + f) % 4] + "99", 2, 2);
+      px(c, 30, 0, "#ccc", 4, 3); px(c, 31, 3, "#eee", 2, 2);
+      px(c, 0, 36, "#0c0614", W, 12); px(c, 0, 36, "#2a1840", W, 1);
+      px(c, 42, 28, "#3a2a1a", 22, 8); px(c, 42, 28, "#5a4028", 22, 1);
+      for (let i = 0; i < 4; i++) px(c, 45 + i * 5, 24, i % 2 ? "#2ee6a6" : "#ff8a3d", 2, 4);
+      for (let i = 0; i < 5; i++) { const j = (f + i * 2) % 4 < 2 ? 0 : 1; px(c, 2 + i * 6, 30 - j, "#2b1f40", 4, 8); px(c, 2 + i * 6, 26 - j, "#3a2c55", 4, 4); }
+      drawRapper(c, 30, 12, L, "hype", f);
+      px(c, 41, 17 + (f % 4 < 2 ? 0 : 1), "#ff4d5e", 2, 3);
+    },
+    tv(c, L, f) {
+      px(c, 0, 0, "#0e1424", W, H);
+      px(c, 4, 4, "#1d2a48", 34, 20); px(c, 5, 5, "#0b1430", 32, 18);
+      for (let i = 0; i < 6; i++) px(c, 8 + i * 5, 9 + ((f + i) % 3) * 3, "#4d9bff88", 3, 2);
+      px(c, 44, 4, f % 8 < 5 ? "#ff3b4f" : "#5a1a22", 16, 6); px(c, 46, 6, "#fff", 2, 2); px(c, 49, 6, "#fff", 2, 2); px(c, 52, 6, "#fff", 1, 2); px(c, 54, 6, "#fff", 4, 2);
+      px(c, 0, 38, "#141c30", W, 10);
+      px(c, 6, 30, "#2a3658", 52, 6); px(c, 6, 30, "#3a4a78", 52, 1);
+      const host = { skin: ["#c68a5a", "#a66d42"], hairColor: "#222", hair: "short", beard: "none", top: "#555a6a", pants: "#222", shoes: "#111", capColor: "#111" };
+      drawRapper(c, 44, 8, host, "idle", f + 3);
+      drawRapper(c, 12, 8, L, "mic", f);
+      px(c, 58, 18, "#333", 5, 4); px(c, 56, 19, "#555", 2, 2); px(c, 60, 22, "#444", 1, 16);
+    },
+    deal(c, L, f) {
+      px(c, 0, 0, "#10131c", W, H);
+      px(c, 4, 4, "#1e2a3e", 26, 22);
+      for (let i = 0; i < 5; i++) px(c, 6 + i * 5, 12 + (i % 3) * 3, "#2c3a56", 4, 14 - (i % 3) * 3);
+      for (let i = 0; i < 8; i++) px(c, 7 + i * 3, 14 + (i * 7) % 9, (i + Math.floor(f / 8)) % 3 ? "#ffc94d55" : "#ffc94d22", 1, 1);
+      px(c, 0, 36, "#1a1410", W, 12);
+      px(c, 18, 30, "#4a3424", 30, 6); px(c, 18, 30, "#6a4a32", 30, 1);
+      px(c, 26, 24, "#2a1a10", 14, 7); px(c, 27, 25, "#3a8a4a", 12, 5);
+      for (let i = 0; i < 4; i++) px(c, 28 + i * 3, 26 + ((f + i) % 2), "#6ad48a", 2, 3);
+      px(c, 31, 22, "#2a1a10", 4, 2);
+      const exec = { skin: ["#f2c9a0", "#d9a57a"], hairColor: "#888", hair: "slick", beard: "none", top: "#2a2a36", pants: "#1a1a22", shoes: "#111", capColor: "#111", glasses: true };
+      drawRapper(c, 48, 10, exec, "idle", f + 4);
+      drawRapper(c, 4, 10, L, "idle", f);
+      if (f % 10 < 5) { px(c, 44, 8, "#fff", 6, 4); px(c, 45, 9, "#2ee6a6", 1, 2); px(c, 47, 9, "#2ee6a6", 1, 2); }
+    },
+    police(c, L, f) {
+      px(c, 0, 0, "#0a0c18", W, H);
+      const on = f % 4 < 2;
+      px(c, 0, 0, on ? "#ff3b4f22" : "#4d9bff22", W, 36);
+      px(c, 0, 36, "#16182a", W, 12); px(c, 0, 36, "#2a2e44", W, 1);
+      px(c, 36, 24, "#e8e8ee", 26, 9); px(c, 40, 19, "#d0d0d8", 16, 6); px(c, 42, 20, "#4d6a9a", 12, 4);
+      px(c, 36, 28, "#2a4cba", 26, 2);
+      px(c, 44, 17, on ? "#ff3b4f" : "#5a1a22", 4, 2); px(c, 48, 17, on ? "#1a2a5a" : "#4d9bff", 4, 2);
+      px(c, 39, 33, "#111", 5, 4); px(c, 54, 33, "#111", 5, 4);
+      drawRapper(c, 10, 12, L, "idle", f);
+      px(c, 9, 20, "#00000044", 1, 4); px(c, 22, 20, "#00000044", 1, 4);
+    },
+    rain(c, L, f) {
+      px(c, 0, 0, "#1a2230", W, H);
+      px(c, 50, 4, "#3a3a3a", 2, 32); px(c, 46, 3, "#555", 10, 2); px(c, 47, 5, "#ffe9a0", 8, 1);
+      c.fillStyle = "#ffe9a018"; c.beginPath(); c.moveTo(47, 6); c.lineTo(36, 36); c.lineTo(62, 36); c.lineTo(55, 6); c.fill();
+      px(c, 0, 36, "#121822", W, 12); px(c, 0, 36, "#2a3444", W, 1);
+      for (let i = 0; i < 26; i++) { const x = (i * 7 + f) % 64, y = (i * 11 + f * 4) % 48; px(c, x, y, "#9fb4d044", 1, 3); }
+      for (let i = 0; i < 4; i++) px(c, 6 + i * 15, 40 + (i % 2), "#9fb4d022", 6, 1);
+      const sad = Object.assign({}, L, { hood: true });
+      drawRapper(c, 22, 12, sad, "idle", 0);
+      px(c, 25, 16, sad.skin[1], 6, 1);
+    },
   };
 
-  function drawScene(canvas, kind, L, f) {
+  function drawScene(canvas, kind, L, f, L2) {
     const c = canvas.getContext("2d");
     c.imageSmoothingEnabled = false;
     c.clearRect(0, 0, W, H);
-    (scenes[kind] || scenes.libre)(c, L, f);
+    (scenes[kind] || scenes.libre)(c, L, f, L2);
   }
 
   // Portrait buste (16x16 -> pour avatars)
@@ -384,18 +462,18 @@
       last = t; frame++;
       for (const item of live) {
         if (!item.canvas.isConnected) { live.delete(item); continue; }
-        drawScene(item.canvas, item.kind, item.look, frame + item.offset);
+        drawScene(item.canvas, item.kind, item.look, frame + item.offset, item.look2);
       }
     }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
 
-  function mountScene(canvas, kind, look) {
+  function mountScene(canvas, kind, look, look2) {
     canvas.width = W; canvas.height = H;
-    const item = { canvas, kind, look, offset: (hash(kind + look.top) % 50) };
+    const item = { canvas, kind, look, look2, offset: (hash(kind + look.top) % 50) };
     live.add(item);
-    drawScene(canvas, kind, look, frame);
+    drawScene(canvas, kind, look, frame, look2);
     return item;
   }
 
