@@ -31,7 +31,7 @@ const SAVE_KEY = "rapmanager:save:v1";
 const START_YEAR = 2027;
 
 // ---------------------------------------------------------------- data
-const STYLE_COL = { "Trap": "#2a1f45", "Drill": "#3d1624", "Mélodique": "#123a35", "Boom bap": "#3a2a14", "Conscient": "#14283d", "Cloud": "#2a2340", "Rap-chanté": "#3d1a33", "Afro": "#3a2a10", "Hardcore": "#2c1414", "Old school": "#262626" };
+const STYLE_COL = { "Trap": "#2a1f45", "Drill": "#3d1624", "Mélodique": "#123a35", "Boom bap": "#3a2a14", "Conscient": "#14283d", "Cloud": "#2a2340", "Rap-chanté": "#3d1a33", "Afro": "#3a2a10", "Hardcore": "#2c1414", "Old school": "#262626", "Hyperpop": "#3d1450", "Rage": "#401018", "Plugg": "#16304a" };
 const ACTS = {
   studio: { n: "Studio", e: "🎙️", lbl: "En studio" },
   repos: { n: "Repos", e: "😴", lbl: "Au repos" },
@@ -64,10 +64,12 @@ const genLabel = d => d < 2000 ? "Légende" : d < 2010 ? "Années 2000" : d < 20
 const DB = {};
 function parseRaw() {
   (window.RAPPERS_RAW || []).forEach(line => {
-    const [name, debut, city, style, pop, plume, hit, rate, envie, ego, look] = line.split("|");
+    const [name, debut, city, style, pop, plume, hit, projects, envie, ego, look] = line.split("|");
     const id = slug(name);
     if (DB[id]) return;
-    DB[id] = { id, name, debut: +debut, city, style, basePop: +pop, plume: +plume, hit: +hit, rate: +rate, envie: +envie, ego: +ego, look: look || "", real: true };
+    // Rythme = moyenne de projets sortis par an depuis le début de carrière
+    const rate = Math.max(0.05, Math.round(+projects / Math.max(1, 2026 - +debut) * 100) / 100);
+    DB[id] = { id, name, debut: +debut, city, style, basePop: +pop, plume: +plume, hit: +hit, rate, projects: +projects, envie: +envie, ego: +ego, look: look || "", real: true };
   });
 }
 parseRaw();
@@ -77,7 +79,7 @@ const FN = ["Kenzo", "Nesko", "Zayn", "Saïko", "Rami", "Yanis", "Moussa", "Ilan
 const SUF = ["", "", " La Menace", " Mula", " Cash", " Lux", " Noir", " Nova", " Saphir", " 404", " Blanco", " Zéro", " Kaïra", " du Sud", " Vibes", " Prime"];
 const PRE = ["", "", "", "Lil ", "Young ", "Big ", "MC ", "Petit "];
 const FCITIES = ["Marseille", "Lyon", "Lille", "Toulouse", "Bordeaux", "Nantes", "Nice", "Montpellier", "Strasbourg", "Rennes", "Saint-Denis", "Évry", "Sarcelles", "Grigny", "Le Havre", "Reims", "Rouen", "Grenoble", "Clermont", "Nîmes"];
-const FSTYLES = ["Trap", "Drill", "Mélodique", "Boom bap", "Conscient", "Cloud", "Rap-chanté", "Afro"];
+const FSTYLES = ["Trap", "Drill", "Mélodique", "Boom bap", "Conscient", "Cloud", "Rap-chanté", "Afro", "Hyperpop", "Rage", "Plugg"];
 function makeRookie(opts = {}) {
   let name, tries = 0;
   do {
@@ -471,7 +473,7 @@ function releaseArtist(id, silent) {
 
 // ---------------------------------------------------------------- UI : rendu
 let TAB = "home";
-let VIEW = { marketSeg: "real", marketGen: "all", marketQ: "", marketSort: "pop", marketLimit: 40, chartSeg: "live", chartMine: false, chartLimit: 50 };
+let VIEW = { marketSeg: "real", marketGen: "all", marketStyle: "all", marketQ: "", marketSort: "pop", marketLimit: 40, chartSeg: "live", chartMine: false, chartLimit: 50 };
 
 const ICONS = {
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
@@ -648,6 +650,7 @@ function scrMarket() {
   let list = pool.filter(a => {
     if (V.marketQ && !a.name.toLowerCase().includes(V.marketQ.toLowerCase())) return false;
     if (V.marketGen !== "all" && genLabel(a.debut) !== V.marketGen) return false;
+    if (V.marketStyle !== "all" && a.style !== V.marketStyle) return false;
     return true;
   });
   const key = { pop: a => -W(a.id).pop, cheap: a => price(a.id), rank: a => S.ranks[a.id], hot: a => -(W(a.id).pot - W(a.id).pop) };
@@ -659,6 +662,7 @@ function scrMarket() {
     <div class="seg" style="margin:0 0 12px"><button class="${V.marketSeg === "real" ? "on" : ""}" data-act="mseg" data-v="real">Rappeurs FR</button><button class="${V.marketSeg === "gen" ? "on" : ""}" data-act="mseg" data-v="gen">Jeunes talents</button></div>
     <input class="search" placeholder="Rechercher un artiste…" value="${esc(V.marketQ)}" data-input="mq">
     <div class="chips">${gens.map(g => `<button class="chip ${V.marketGen === g ? "on" : ""}" data-act="mgen" data-v="${g}">${g === "all" ? "Toutes générations" : g}</button>`).join("")}</div>
+    <div class="chips mt8">${["all", ...Object.keys(STYLE_COL)].map(st => `<button class="chip ${V.marketStyle === st ? "on" : ""}" data-act="mstyle" data-v="${st}">${st === "all" ? "Tous styles" : st}</button>`).join("")}</div>
     <div class="chips mt8">${[["pop", "Plus populaires"], ["cheap", "Moins chers"], ["rank", "Classement"], ["hot", "Potentiel"]].map(([k, l]) => `<button class="chip ${V.marketSort === k ? "on" : ""}" data-act="msort" data-v="${k}">${l}</button>`).join("")}</div>
     <div class="mt12">${list.map(a => {
       const w = W(a.id), need = repNeeded(a.id), locked = S.label.rep < need;
@@ -795,7 +799,7 @@ function artistHtml(id) {
       <div><small>Popularité</small><b class="num">${w.pop.toFixed(1)}</b></div>
       <div><small>Plume</small><b class="num">${Math.round(w.plume)}</b></div>
       <div><small>Hit</small><b class="num">${Math.round(w.hit)}</b></div>
-      <div><small>Rythme</small><b class="num">${a.rate}<span class="muted" style="font-size:11px">/an</span></b></div>
+      <div><small>Rythme</small><b class="num">${String(a.rate).replace(".", ",")}<span class="muted" style="font-size:11px">/an</span></b>${a.projects ? `<div class="muted" style="font-size:10.5px">${a.projects} projets</div>` : ""}</div>
       <div><small>Envie</small><b class="num">${a.envie}</b></div>
       <div><small>Ego</small><b class="num">${a.ego}</b></div>
     </div>
@@ -834,7 +838,7 @@ function profileHtml(id) {
       <div><small>Popularité</small><b class="num">${w.pop.toFixed(1)}</b></div>
       <div><small>Plume</small><b class="num">${Math.round(w.plume)}</b></div>
       <div><small>Hit</small><b class="num">${Math.round(w.hit)}</b></div>
-      <div><small>Rythme</small><b class="num">${a.rate}<span class="muted" style="font-size:11px">/an</span></b></div>
+      <div><small>Rythme</small><b class="num">${String(a.rate).replace(".", ",")}<span class="muted" style="font-size:11px">/an</span></b>${a.projects ? `<div class="muted" style="font-size:10.5px">${a.projects} projets</div>` : ""}</div>
       <div><small>Envie</small><b class="num">${a.envie}</b></div>
       <div><small>Ego</small><b class="num">${a.ego}</b></div>
     </div>
@@ -1081,6 +1085,7 @@ const ACT = {
   },
   mseg(d) { VIEW.marketSeg = d.v; VIEW.marketLimit = 40; SFX.play("tap-ui-tick"); render(); },
   mgen(d) { VIEW.marketGen = d.v; VIEW.marketLimit = 40; SFX.play("tap-ui-tick"); render(); },
+  mstyle(d) { VIEW.marketStyle = d.v; VIEW.marketLimit = 40; SFX.play("tap-ui-tick"); render(); },
   msort(d) { VIEW.marketSort = d.v; SFX.play("tap-ui-tick"); render(); },
   mmore() { VIEW.marketLimit += 40; render(); },
   cseg(d) { VIEW.chartSeg = d.v; SFX.play("tap-ui-tick"); render(); },
