@@ -22,7 +22,7 @@
   const CLOTH = ["#1d1d24", "#e9e9ef", "#7c5cff", "#ff4d8d", "#20c997", "#ff8a3d", "#3d7bff", "#c0c0c8", "#a8323e", "#2b2b38", "#f5d142"];
 
   const HAIRC = { blond: "#e8c25a", brown: "#5a3a22", red: "#b5502e", grey: "#9a9aa2", pink: "#ff6fb1", green: "#4be38f", blue: "#5aa8ff", white: "#ecebe6", black: "#0d0d0d" };
-  const TOPS = { black: "#16161c", white: "#e9e9ef", red: "#c8323f", blue: "#3d7bff", green: "#20a36b", pink: "#ff4d8d", purple: "#7c5cff", orange: "#ff8a3d", yellow: "#f5d142", grey: "#8a8a96", camo: "#4b5a3a", navy: "#1f2a4a", brown: "#6b4a30" };
+  const TOPS = { black: "#16161c", white: "#e9e9ef", red: "#c8323f", blue: "#3d7bff", green: "#20a36b", pink: "#ff4d8d", purple: "#7c5cff", orange: "#ff8a3d", yellow: "#f5d142", grey: "#8a8a96", camo: "#4b5a3a", navy: "#1f2a4a", brown: "#6b4a30", cream: "#e8dfcf", denim: "#4f6d8f", tan: "#8a6a4a" };
 
   // Indices de look (data.js) :
   //  teint s0..s5 · cheveux short|fade|buzz|bald|cap|durag|locks|braids|afro|curly|slick|long|bun
@@ -49,13 +49,19 @@
     list.forEach(k => {
       if (/^s[0-5]$/.test(k)) L.skin = SKINS[+k[1]];
       else if (HAIRC[k]) L.hairColor = HAIRC[k];
-      else if (["short", "fade", "buzz", "bald", "cap", "durag", "locks", "braids", "afro", "curly", "slick", "long", "bun"].includes(k)) L.hair = k;
-      else if (["beard", "stubble", "goatee"].includes(k)) L.beard = k;
+      else if (["short", "fade", "buzz", "bald", "cap", "durag", "locks", "braids", "afro", "curly", "slick", "long", "bun", "shaggy"].includes(k)) L.hair = k;
+      else if (["beard", "stubble", "goatee", "mustache"].includes(k)) L.beard = k;
       else if (k.startsWith("top-") && TOPS[k.slice(4)]) L.top = TOPS[k.slice(4)];
       else if (k.startsWith("cap-") && TOPS[k.slice(4)]) L.capColor = TOPS[k.slice(4)];
       else if (k.startsWith("pants-") && TOPS[k.slice(6)]) L.pants = TOPS[k.slice(6)];
       else if (k.startsWith("shoes-") && TOPS[k.slice(6)]) L.shoes = TOPS[k.slice(6)];
       else if (k === "zip") L.zip = true;
+      else if (k === "plaid") L.plaid = true;
+      else if (k === "mustache") L.beard = "mustache";
+      else if (k.startsWith("mask-") && TOPS[k.slice(5)]) { L.mask = true; L.maskColor = TOPS[k.slice(5)]; }
+      else if (k.startsWith("streaks-") && HAIRC[k.slice(8)]) L.streaks = HAIRC[k.slice(8)];
+      else if (k.startsWith("jacket-") && TOPS[k.slice(7)]) L.jacket = TOPS[k.slice(7)];
+      else if (k.startsWith("durag-") && TOPS[k.slice(6)]) L.durag = TOPS[k.slice(6)];
       else if (k === "studs") L.studs = true;
       else if (k === "hood") L.hood = true;
       else if (k === "glasses") L.glasses = true;
@@ -85,11 +91,13 @@
     px(c, x + 1, y + 7, sh, 6, 1);
     if (L.mask) {
       // cagoule : tout le visage couvert sauf la fente des yeux
-      const m = "#2b2b35";
+      const m = L.maskColor || "#2b2b35";
       px(c, x, y - 1, m, 8, 9); px(c, x - 1, y + 2, m, 1, 5); px(c, x + 8, y + 2, m, 1, 5);
-      px(c, x, y + 7, "#3a3a46", 8, 1); px(c, x + 2, y, "#ffffff1a", 3, 1);
+      px(c, x, y + 7, L.maskColor ? "#00000022" : "#3a3a46", 8, 1); px(c, x + 2, y, "#ffffff1a", 3, 1);
+      if (L.maskColor) { [[1, 0], [5, 1], [2, 6], [6, 5], [3, 7], [0, 4], [7, 2]].forEach(([a, b]) => px(c, x + a, y + b, "#00000030", 1, 1)); }
       px(c, x + 1, y + 3, sk, 6, 2);
       if (eyes === "closed") { px(c, x + 1, y + 4, sh, 2, 1); px(c, x + 5, y + 4, sh, 2, 1); }
+      else if (L.maskColor) { px(c, x + 2, y + 3, "#120c0a", 1, 2); px(c, x + 5, y + 3, "#120c0a", 1, 2); px(c, x + 1, y + 3, "#3a2a20", 2, 1); px(c, x + 5, y + 3, "#3a2a20", 2, 1); }
       else { px(c, x + 1, y + 3, "#ece8e0", 2, 2); px(c, x + 5, y + 3, "#ece8e0", 2, 2); px(c, x + 2, y + 3, "#120c0a", 1, 2); px(c, x + 6, y + 3, "#120c0a", 1, 2); }
       if (L.hood) { px(c, x - 1, y - 1, L.top, 10, 1); }
       return;
@@ -112,9 +120,17 @@
       case "braids":
         px(c, x, y, hc, 8, 2); for (let i = 1; i < 7; i += 2) px(c, x + i, y, "#ffffff22", 1, 2);
         px(c, x - 1, y + 2, hc, 1, 6); px(c, x + 8, y + 2, hc, 1, 6); break;
+      case "shaggy":
+        px(c, x - 1, y - 1, hc, 10, 3); px(c, x + 1, y + 2, hc, 2, 1); px(c, x + 5, y + 2, hc, 2, 1);
+        px(c, x - 1, y + 2, hc, 1, 4); px(c, x + 8, y + 2, hc, 1, 4);
+        if (L.streaks) { px(c, x + 1, y - 1, L.streaks, 1, 3); px(c, x + 4, y - 1, L.streaks, 1, 2); px(c, x + 6, y, L.streaks, 1, 3); px(c, x - 1, y + 3, L.streaks, 1, 2); }
+        break;
       case "bun": px(c, x, y, hc, 8, 2); px(c, x + 2, y - 3, hc, 4, 3); px(c, x - 1, y + 1, hc, 1, 3); px(c, x + 8, y + 1, hc, 1, 3); break;
       case "long": px(c, x, y - 1, hc, 8, 3); px(c, x - 1, y + 1, hc, 2, 9); px(c, x + 7, y + 1, hc, 2, 9); break;
     }
+    if (L.streaks && L.hair !== "shaggy" && !["bald", "cap", "durag"].includes(L.hair)) { px(c, x + 2, y, L.streaks, 1, 2); px(c, x + 5, y, L.streaks, 1, 2); }
+    // durag par-dessus les cheveux (ex. locks + durag)
+    if (L.durag) { px(c, x, y - 1, L.durag, 8, 3); px(c, x + 2, y - 1, "#ffffff22", 3, 1); px(c, x + 8, y, L.durag, 1, 2); px(c, x + 9, y + 1, L.durag, 1, 3); }
     if (L.hood) { px(c, x - 1, y - 1, L.top, 10, 2); px(c, x - 1, y + 1, L.top, 1, 8); px(c, x + 8, y + 1, L.top, 1, 8); }
     const browC = L.hair === "bald" || L.hair === "buzz" ? "#2a1d15" : hc;
     // sourcils (ligne 2, séparés des yeux par une ligne de peau)
@@ -135,6 +151,7 @@
     const bc = L.hair === "bald" || L.hair === "buzz" || L.hair === "cap" || L.hair === "durag" ? "#1d1410" : hc;
     if (L.beard === "beard") { px(c, x + 1, y + 6, bc, 6, 2); px(c, x, y + 5, bc, 1, 1); px(c, x + 7, y + 5, bc, 1, 1); px(c, x + 3, y + 6, sh, 2, 1); }
     else if (L.beard === "stubble") { px(c, x + 3, y + 6, sh, 2, 1); for (let i = 1; i < 7; i += 2) px(c, x + i, y + 7, bc, 1, 1); px(c, x + 2, y + 6, bc + "99", 1, 1); px(c, x + 5, y + 6, bc + "99", 1, 1); }
+    else if (L.beard === "mustache") { px(c, x + 2, y + 5, bc, 4, 1); px(c, x + 3, y + 6, sh, 2, 1); }
     else if (L.beard === "goatee") { px(c, x + 3, y + 6, sh, 2, 1); px(c, x + 3, y + 7, bc, 2, 1); }
     else px(c, x + 3, y + 6, sh, 2, 1);
   }
@@ -145,14 +162,16 @@
     const hy = y + bob;
     drawHead(c, x + 2, hy, L, "open", frame);
     // torse
-    const t = L.top;
-    px(c, x + 1, hy + 9, t, 10, 8);
+    px(c, x + 1, hy + 9, L.top, 10, 8);
     px(c, x + 1, hy + 9, "#ffffff18", 10, 1);
+    if (L.plaid) { for (let i = 0; i < 10; i += 3) px(c, x + 1 + i, hy + 9, "#00000040", 1, 8); for (let j = 1; j < 8; j += 3) px(c, x + 1, hy + 9 + j, "#00000033", 10, 1); px(c, x + 6, hy + 10, "#e9e3d8", 1, 1); px(c, x + 6, hy + 13, "#e9e3d8", 1, 1); }
+    if (L.jacket) { px(c, x + 1, hy + 9, L.jacket, 3, 8); px(c, x + 8, hy + 9, L.jacket, 3, 8); px(c, x + 3, hy + 9, "#ffffff33", 1, 2); px(c, x + 8, hy + 9, "#ffffff33", 1, 2); }
     if (L.zip) px(c, x + 6, hy + 10, "#0c0c10", 1, 7);
     if (L.studs) { px(c, x + 1, y + 16, "#0c0c10", 10, 1); for (let i = 2; i < 11; i += 2) px(c, x + i, y + 16, "#cfd3da", 1, 1); }
     if (L.chain) { px(c, x + 4, hy + 10, "#f5d142", 1, 1); px(c, x + 7, hy + 10, "#f5d142", 1, 1); px(c, x + 5, hy + 11, "#f5d142", 2, 1); px(c, x + 5, hy + 12, "#ffe680", 2, 1); }
     // bras
     const sk = L.skin[0];
+    const t = L.jacket || L.top;
     if (pose === "mic") {
       px(c, x - 1, hy + 9, t, 2, 5); px(c, x - 1, hy + 14, sk, 2, 1);
       px(c, x + 11, hy + 9, t, 2, 3); px(c, x + 11, hy + 6, t, 2, 3); px(c, x + 10, hy + 5, sk, 2, 2);
@@ -329,6 +348,9 @@
     if (bg) { px(c, 0, 0, bg, 16, 16); }
     drawHead(c, 4, 3, L, "open", 1);
     px(c, 2, 12, L.top, 12, 4); px(c, 2, 12, "#ffffff18", 12, 1);
+    if (L.plaid) { for (let i = 0; i < 12; i += 3) px(c, 2 + i, 12, "#00000040", 1, 4); px(c, 2, 14, "#00000033", 12, 1); }
+    if (L.jacket) { px(c, 2, 12, L.jacket, 4, 4); px(c, 10, 12, L.jacket, 4, 4); }
+    if (L.zip) px(c, 8, 13, "#0c0c10", 1, 3);
     if (L.chain) { px(c, 6, 13, "#f5d142", 1, 1); px(c, 9, 13, "#f5d142", 1, 1); px(c, 7, 14, "#f5d142", 2, 1); }
   }
 
