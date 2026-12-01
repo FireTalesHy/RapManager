@@ -473,7 +473,7 @@ function releaseArtist(id, silent) {
 
 // ---------------------------------------------------------------- UI : rendu
 let TAB = "home";
-let VIEW = { marketSeg: "real", marketGen: "all", marketStyle: "all", marketQ: "", marketSort: "pop", marketLimit: 40, chartSeg: "live", chartMine: false, chartLimit: 50 };
+let VIEW = { marketSeg: "real", marketGen: "all", marketStyle: "all", marketOpen: false, marketUnlocked: false, marketBudget: false, marketQ: "", marketSort: "pop", marketLimit: 40, chartSeg: "live", chartMine: false, chartLimit: 50 };
 
 const ICONS = {
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
@@ -651,28 +651,55 @@ function scrMarket() {
     if (V.marketQ && !a.name.toLowerCase().includes(V.marketQ.toLowerCase())) return false;
     if (V.marketGen !== "all" && genLabel(a.debut) !== V.marketGen) return false;
     if (V.marketStyle !== "all" && a.style !== V.marketStyle) return false;
+    if (V.marketUnlocked && S.label.rep < repNeeded(a.id)) return false;
+    if (V.marketBudget && price(a.id) > S.label.cash) return false;
     return true;
   });
-  const key = { pop: a => -W(a.id).pop, cheap: a => price(a.id), rank: a => S.ranks[a.id], hot: a => -(W(a.id).pot - W(a.id).pop) };
+  const key = { pop: a => -W(a.id).pop, cheap: a => price(a.id), rank: a => S.ranks[a.id], hot: a => -(W(a.id).pot - W(a.id).pop), rate: a => -a.rate };
   list.sort((x, y) => key[V.marketSort](x) - key[V.marketSort](y));
   const total = list.length;
   list = list.slice(0, V.marketLimit);
   const gens = ["all", "Nouvelle école", "Années 2010", "Années 2000", "Légende"];
+  const sorts = [["pop", "Plus populaires"], ["cheap", "Moins chers"], ["rank", "Classement"], ["hot", "Potentiel"], ["rate", "Plus productifs"]];
+  // filtres actifs (affichés en pastilles quand le menu est fermé)
+  const active = [];
+  if (V.marketGen !== "all") active.push(["gen", V.marketGen]);
+  if (V.marketStyle !== "all") active.push(["style", V.marketStyle]);
+  if (V.marketUnlocked) active.push(["unlocked", "Signables"]);
+  if (V.marketBudget) active.push(["budget", "Dans mon budget"]);
+  if (V.marketSort !== "pop") active.push(["sort", sorts.find(x => x[0] === V.marketSort)[1]]);
+  const chip = (act, v, on, label) => `<button class="chip ${on ? "on" : ""}" data-act="${act}" data-v="${v}">${label}</button>`;
   return `<h1 class="page">Mercato</h1><p class="sub">Les stars se débloquent avec ta réputation (${Math.round(S.label.rep)}).</p>
     <div class="seg" style="margin:0 0 12px"><button class="${V.marketSeg === "real" ? "on" : ""}" data-act="mseg" data-v="real">Rappeurs FR</button><button class="${V.marketSeg === "gen" ? "on" : ""}" data-act="mseg" data-v="gen">Jeunes talents</button></div>
-    <input class="search" placeholder="Rechercher un artiste…" value="${esc(V.marketQ)}" data-input="mq">
-    <div class="chips">${gens.map(g => `<button class="chip ${V.marketGen === g ? "on" : ""}" data-act="mgen" data-v="${g}">${g === "all" ? "Toutes générations" : g}</button>`).join("")}</div>
-    <div class="chips mt8">${["all", ...Object.keys(STYLE_COL)].map(st => `<button class="chip ${V.marketStyle === st ? "on" : ""}" data-act="mstyle" data-v="${st}">${st === "all" ? "Tous styles" : st}</button>`).join("")}</div>
-    <div class="chips mt8">${[["pop", "Plus populaires"], ["cheap", "Moins chers"], ["rank", "Classement"], ["hot", "Potentiel"]].map(([k, l]) => `<button class="chip ${V.marketSort === k ? "on" : ""}" data-act="msort" data-v="${k}">${l}</button>`).join("")}</div>
-    <div class="mt12">${list.map(a => {
+    <div class="fbar">
+      <input class="search" placeholder="Rechercher un artiste…" value="${esc(V.marketQ)}" data-input="mq">
+      <button class="fbtn ${V.marketOpen ? "open" : ""} ${active.length ? "has" : ""}" data-act="mfilt" aria-expanded="${V.marketOpen}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+        Filtres${active.length ? `<i class="cnt">${active.length}</i>` : ""}
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+    </div>
+    <div class="fpanel ${V.marketOpen ? "open" : ""}" id="fpanel"><div class="in"><div class="fbox">
+      <div class="fsec"><h4>Génération</h4><div class="wrapchips">${gens.map(g => chip("mgen", g, V.marketGen === g, g === "all" ? "Toutes" : g)).join("")}</div></div>
+      <div class="fsec"><h4>Style</h4><div class="wrapchips">${["all", ...Object.keys(STYLE_COL)].map(st => chip("mstyle", st, V.marketStyle === st, st === "all" ? "Tous" : st)).join("")}</div></div>
+      <div class="fsec"><h4>Trier par</h4><div class="wrapchips">${sorts.map(([k, l]) => chip("msort", k, V.marketSort === k, l)).join("")}</div></div>
+      <div class="fsec">
+        <div class="switch"><span>Signables maintenant<small>Réputation suffisante pour négocier</small></span><button class="tg ${V.marketUnlocked ? "on" : ""}" data-act="mtog" data-v="marketUnlocked"></button></div>
+        <div class="switch"><span>Dans mon budget<small>Avance ≤ ta trésorerie (${fmtE(S.label.cash)})</small></span><button class="tg ${V.marketBudget ? "on" : ""}" data-act="mtog" data-v="marketBudget"></button></div>
+      </div>
+      <div class="row-btns" style="margin-top:12px"><button class="btn" data-act="mreset">Réinitialiser</button><button class="btn white" data-act="mfilt">Voir ${total} artiste${total > 1 ? "s" : ""}</button></div>
+    </div></div></div>
+    ${!V.marketOpen && active.length ? `<div class="apills">${active.map(([k, l]) => `<button class="apill" data-act="mclear" data-v="${k}">${esc(l)}<span aria-hidden="true">✕</span></button>`).join("")}<button class="apill ghost" data-act="mreset">Tout effacer</button></div>` : ""}
+    <p class="muted" style="font-size:12.5px;margin:12px 2px 8px">${total} artiste${total > 1 ? "s" : ""}</p>
+    <div>${list.map(a => {
       const w = W(a.id), need = repNeeded(a.id), locked = S.label.rep < need;
       return `<div class="card tap ${locked ? "locked" : ""}" data-act="profile" data-id="${a.id}"><div class="artist">
         ${portrait(a.id)}
         <div class="info"><b>${esc(a.name)}</b><span>${a.style} · ${esc(a.city)} · ${a.real ? genLabel(a.debut) : "Talent fictif"}</span>
-          ${locked ? `<div class="lockline">🔒 Réputation ${need} requise</div>` : `<div class="tags"><span class="tag">Pop ${Math.round(w.pop)}</span><span class="tag">#${S.ranks[a.id]}</span>${!a.real ? `<span class="tag green">Potentiel ${w.pot >= 85 ? "★★★" : w.pot >= 72 ? "★★" : "★"}</span>` : ""}</div>`}</div>
+          ${locked ? `<div class="lockline">🔒 Réputation ${need} requise</div>` : `<div class="tags"><span class="tag">Pop ${Math.round(w.pop)}</span><span class="tag">#${S.ranks[a.id]}</span><span class="tag">${String(a.rate).replace(".", ",")}/an</span>${!a.real ? `<span class="tag green">Potentiel ${w.pot >= 85 ? "★★★" : w.pot >= 72 ? "★★" : "★"}</span>` : ""}</div>`}</div>
         <div class="right"><b class="num">${fmtE(price(a.id))}</b><small>avance</small></div>
       </div></div>`;
-    }).join("")}</div>
+    }).join("") || `<div class="empty"><div class="e">🔍</div>Aucun artiste ne correspond.<br><button class="btn mt12" data-act="mreset">Réinitialiser les filtres</button></div>`}</div>
     ${total > V.marketLimit ? `<button class="btn block mt12" data-act="mmore">Voir plus (${total - V.marketLimit})</button>` : ""}`;
 }
 
@@ -1085,6 +1112,21 @@ const ACT = {
   },
   mseg(d) { VIEW.marketSeg = d.v; VIEW.marketLimit = 40; SFX.play("tap-ui-tick"); render(); },
   mgen(d) { VIEW.marketGen = d.v; VIEW.marketLimit = 40; SFX.play("tap-ui-tick"); render(); },
+  mfilt() {
+    VIEW.marketOpen = !VIEW.marketOpen;
+    SFX.play(VIEW.marketOpen ? "modal-open-rise" : "modal-close-fall");
+    const p = $("#fpanel");
+    if (!VIEW.marketOpen) { if (p) p.classList.remove("open"); setTimeout(render, 280); return; }
+    render();
+    requestAnimationFrame(() => { const q = $("#fpanel"); if (q) { q.classList.remove("open"); void q.offsetHeight; q.classList.add("open"); } });
+  },
+  mtog(d) { VIEW[d.v] = !VIEW[d.v]; VIEW.marketLimit = 40; SFX.play(VIEW[d.v] ? "toggle-switch-on" : "toggle-switch-off"); render(); },
+  mclear(d) {
+    if (d.v === "gen") VIEW.marketGen = "all"; else if (d.v === "style") VIEW.marketStyle = "all";
+    else if (d.v === "unlocked") VIEW.marketUnlocked = false; else if (d.v === "budget") VIEW.marketBudget = false; else if (d.v === "sort") VIEW.marketSort = "pop";
+    SFX.play("tap-ui-tick"); render();
+  },
+  mreset() { Object.assign(VIEW, { marketGen: "all", marketStyle: "all", marketSort: "pop", marketUnlocked: false, marketBudget: false, marketQ: "", marketLimit: 40 }); SFX.play("toggle-switch-off"); render(); },
   mstyle(d) { VIEW.marketStyle = d.v; VIEW.marketLimit = 40; SFX.play("tap-ui-tick"); render(); },
   msort(d) { VIEW.marketSort = d.v; SFX.play("tap-ui-tick"); render(); },
   mmore() { VIEW.marketLimit += 40; render(); },
