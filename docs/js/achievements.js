@@ -8,8 +8,8 @@
      desc    ce qu'il faut faire
      reward  prime en € quand il est débloqué (0 = aucune)
      secret  true = caché tant qu'il n'est pas débloqué (facultatif)
-     requires id d'un autre succès : celui-ci reste verrouillé et caché
-              jusqu'à ce que l'autre soit débloqué (facultatif)
+     requires id d'un autre succès (ou liste d'ids) : celui-ci reste verrouillé
+              et caché jusqu'à ce que tous soient débloqués (facultatif)
      dream   true = affiché comme « succès rêve » (facultatif)
      when    la condition (voir les types ci-dessous)
 
@@ -99,9 +99,19 @@ window.ACHIEVEMENTS = [
   { id: "new_wave", icon: "🌊", title: "La nouvelle vague", desc: "Avoir TKKF, Gu1th4r et D4lynn signés en même temps.", reward: 200000,
     when: { type: "together", artists: ["tkkf", "gu1th4r", "d4lynn"] } },
   // Succès rêve : révélé quand la nouvelle vague est réunie
+  // ---------- Succès rêves : cachés tant que le label n'a pas de disque d'or ----------
   { id: "dream_luther_laylow", icon: "🌙", title: "Le rêve", desc: "Sortir un single Luther feat. Laylow (ou Laylow feat. Luther).", reward: 1500000,
-    requires: "new_wave", dream: true,
+    requires: ["gold", "new_wave"], dream: true,
     when: { type: "feat", artists: ["luther", "laylow"], kind: "single" } },
+  { id: "dream_ziak_laylow", icon: "🎭", title: "Masques et lunettes", desc: "Sortir un single Ziak feat. Laylow (ou l'inverse).", reward: 1200000,
+    requires: "gold", dream: true,
+    when: { type: "feat", artists: ["ziak", "laylow"], kind: "single" } },
+  { id: "dream_jul_freeze", icon: "👽", title: "L'ovni et le Chen", desc: "Sortir un single Jul feat. Freeze Corleone (ou l'inverse).", reward: 1200000,
+    requires: "gold", dream: true,
+    when: { type: "feat", artists: ["jul", "freeze-corleone"], kind: "single" } },
+  { id: "dream_kekra_lomepal", icon: "🌗", title: "Cagoule et piano", desc: "Sortir un single Kekra feat. Lomepal (ou l'inverse).", reward: 1000000,
+    requires: "gold", dream: true,
+    when: { type: "feat", artists: ["kekra", "lomepal"], kind: "single" } },
 
   // ---------- Business ----------
   { id: "millionaire", icon: "💰", title: "Millionnaire", desc: "Avoir 1 M€ en trésorerie.", reward: 0,

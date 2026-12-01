@@ -364,3 +364,28 @@ input.text:focus { border-color: var(--accent); }
 
 .achrow.dream .ic { background: linear-gradient(135deg, #8b6cff44, #ff4d8d33); filter: none; opacity: 1; box-shadow: 0 0 0 1px #8b6cff66 inset; }
 .achrow.dream b { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---------- Sections dépliantes ---------- */
+h3.sec.fold-h { cursor: pointer; user-select: none; padding: 4px 0; }
+h3.sec.fold-h .fchev { width: 16px; height: 16px; margin-left: 8px; flex: none; transition: transform .3s cubic-bezier(.2,.9,.3,1); opacity: .7; }
+h3.sec.fold-h.closed .fchev { transform: rotate(-90deg); }
+h3.sec.fold-h > span, h3.sec.fold-h > a { margin-left: auto; }
+.fold-b { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .3s cubic-bezier(.2,.9,.3,1), opacity .25s; }
+.fold-b.closed { grid-template-rows: 0fr; opacity: 0; }
+.fold-b > .in { overflow: hidden; min-height: 0; }
+/* cartes artistes repliables */
+.rosterc { position: relative; }
+.cardfold { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 9px; background: var(--surface2); display: grid; place-items: center; z-index: 2; }
+.cardfold svg { width: 14px; height: 14px; transform: rotate(180deg); transition: transform .3s; }
+.rosterc.compact .cardfold svg { transform: none; }
+.rosterc.compact > .rcard, .rosterc.compact > .seg, .rosterc.compact > .flex { display: none; }
+.rosterc .rcard { padding-right: 26px; }
+.rosterc .mini { display: flex; align-items: center; gap: 10px; padding-right: 34px; }
+.rosterc .mini .info { flex: 1; min-width: 0; }
+.rosterc .mini .info b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rosterc .mini .info span { font-size: 12px; color: var(--muted); }
+/* swipe */
+main.slide-l { animation: slideL .28s cubic-bezier(.2,.9,.3,1); }
+main.slide-r { animation: slideR .28s cubic-bezier(.2,.9,.3,1); }
+@keyframes slideL { from { transform: translateX(40px); opacity: .3; } }
+@keyframes slideR { from { transform: translateX(-40px); opacity: .3; } }

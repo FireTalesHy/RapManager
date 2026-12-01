@@ -79,10 +79,19 @@ const PUSHES = [
   { n: "Playlists & radio", c: 20000, m: 1.3, h: 4, d: "Effet sûr : +30 % de streams" }
 ];
 const viralChance = id => clamp(0.18 + W(id).hit / 400, 0.18, 0.45);
-const TRACK_W = ["Nuit", "Bendo", "Zone", "Kichta", "Mélo", "Solo", "Vroum", "Paname", "Sans toi", "Tempête", "Rari", "Ciel", "Bimbo", "Loin", "Gang", "Miroir", "Flash", "Lumière", "Pétale", "Chrome", "Ice", "Sakura", "Matrix", "Drip", "Nuage", "Larmes", "Vibe", "Daron", "Tchoin", "Hors-série", "Comète", "Bolide", "Fantôme", "Néon", "Gelato", "Tunnel", "Cartel", "Salut", "Wesh", "Ninja"];
-const trackTitle = () => pickR(TRACK_W) + (Math.random() < 0.3 ? " " + pickR(["#2", "Remix", "Freestyle", "Interlude", "(Intro)", "Part. II"]) : "");
-// Empty the bin : sert de promo au prochain EP/album sorti dans les 12 semaines
-const etbBoost = id => { const e = W(id).etb; return e && S.week - e.week <= 12 ? 1 + Math.min(0.3, 0.035 * e.n) : 1; };
+const TRACK_W = ["Nuit", "Bendo", "Zone", "Kichta", "Mélo", "Solo", "Vroum", "Paname", "Sans toi", "Tempête", "Rari", "Ciel", "Bimbo", "Loin", "Gang", "Miroir", "Flash", "Lumière", "Pétale", "Chrome", "Ice", "Sakura", "Matrix", "Drip", "Nuage", "Larmes", "Vibe", "Daron", "Tchoin", "Hors-série", "Comète", "Bolide", "Fantôme", "Néon", "Gelato", "Tunnel", "Cartel", "Salut", "Wesh", "Ninja",
+  "Tokyo", "Medellín", "Dubaï", "Miami", "Los Santos", "Lamborghini", "Bugatti", "Rolex", "Patek", "Moncler", "Prada", "Gucci", "Balenciaga", "Purple", "Lean", "Xanax", "Molly", "Sprite", "Codéine", "Glock", "Kalash", "Mula", "Bénef", "Oseille", "Liasse", "Biff", "Tempo", "Bébé", "Chérie", "Mon amour", "Ma belle", "Habibi", "Mi amor", "Mamacita", "Papillon", "Hiboux", "Loups", "Corbeau", "Panthère", "Cobra", "Scorpion", "Shinigami", "Naruto", "Sasuke", "Goku", "Vegeta", "Zoro", "Itachi", "Madara", "Akatsuki", "Kakashi", "Hokage", "Bankai", "Saiyan", "Pokémon", "Mario Kart", "GTA", "Fortnite", "Matrix", "Neo", "Joker", "Batman", "Venom", "Thanos", "Wakanda", "Gotham", "Sablier", "Freestyle", "Intro", "Outro", "Interlude", "Booska", "Planète Rap", "Code Promo", "En boucle", "En bas d'chez moi", "J'ai mal", "Ça va aller", "Pas comme eux", "Toute la night", "Jusqu'au matin", "Dans la zone", "Sur la tête", "Validé", "Bénie", "Bling", "Twerk", "Pogo", "Jump", "Rage", "Plug", "Dodo", "Insomnie", "Sad boy", "Lonely", "Heartless", "Cold", "Frozen", "Ghost", "Demon", "Angel", "666", "777", "911", "4x4", "AMG", "RS6", "TMAX", "Cross", "Bécane", "Bolide allemand", "Gros bébé", "Petit frère", "Grand frère", "La mif", "Mama", "Papa", "Tonton", "Cousin", "Le S", "Le bloc", "Le hall", "Le four", "La cité", "Paname", "Marseille", "Le 93", "Le 91", "Le 13"];
+const TRACK_SFX = [" #2", " Remix", " Freestyle", " Interlude", " (Intro)", " Part. II", " (Outro)", " Pt. 3", " (feat. ?)", " (Version longue)", " Sped Up", " Slowed", " 2025", " Bonus"];
+function trackTitle() {
+  const r = Math.random();
+  let t = pickR(TRACK_W);
+  if (r < 0.12) t = pickR(TRACK_W) + " " + pickR(TRACK_W);
+  else if (r < 0.2) t = caps(t);
+  else if (r < 0.26) t = t.toLowerCase();
+  else if (r < 0.32) t = pickR(["Plus", "Pas", "Trop", "Jamais", "Toujours", "Encore", "Que"]) + " " + pickR(["d'amour", "de temps", "de love", "de regrets", "de sous", "la même", "comme avant", "pareil", "fort", "loin"]);
+  if (Math.random() < 0.22) t += pickR(TRACK_SFX);
+  return t;
+}
 const hasOut = r => r.rel.length > 0 || (r.singles && r.singles.length > 0);
 
 const STUDIO = [
@@ -90,9 +99,32 @@ const STUDIO = [
   { n: "Studio Pro", fee: 3500, q: 6, cost: 120000 },
   { n: "Studio Légende", fee: 8000, q: 12, cost: 500000 }
 ];
-const TITLE_A = ["Destin", "Bitume", "Couronne", "Mirage", "Sablier", "Capitale", "Nuit blanche", "Ciel noir", "Lumière", "Vitesse", "Ultra", "Paradis", "Légende", "Rétro", "Zone", "Diamant brut", "Dernier étage", "Bénef", "Sommet", "Ascension", "Équinoxe", "Hiver", "Mélancolie", "Sang froid", "Horizon", "Survie", "Empire", "Fièvre", "Saison 2", "Électrochoc", "Avant l'aube", "Quartier nord", "Cœur froid", "Feu vert", "Odyssée", "Éclipse", "Gravité", "Vertige", "Fréquence", "Kilomètres"];
-const TITLE_B = ["", "", "", " II", " Vol. 1", " Deluxe", " (Intro)", " Freestyle", " 2.0", ""];
-const newTitle = () => pickR(TITLE_A) + pickR(TITLE_B);
+// ---- Générateur de titres d'albums / EP, dans le style des vraies sorties rap FR
+const T_MONO = ["Destin", "Bitume", "Couronne", "Mirage", "Sablier", "Capitale", "Vertige", "Empire", "Odyssée", "Éclipse", "Gravité", "Ascension", "Équinoxe", "Mélancolie", "Fièvre", "Survie", "Horizon", "Électrochoc", "Paradoxe", "Prophétie", "Dynastie", "Monarchie", "Anomalie", "Genèse", "Exode", "Nébuleuse", "Labyrinthe", "Requiem", "Utopie", "Dystopie", "Ivresse", "Insomnie", "Catharsis", "Euphorie", "Chimère", "Amnésie", "Héritage", "Renaissance", "Sanctuaire", "Purgatoire", "Inferno", "Mausolée", "Abysse", "Ombre", "Totem", "Spectre", "Vestige", "Crépuscule", "Zénith", "Apogée"];
+const T_LAT = ["Nemesis", "Ultima", "Genesis", "Exodus", "Mortem", "Veritas", "Imperium", "Omega", "Aeternum", "Nocturne", "Infinity", "Solaris", "Valhalla", "Tenebris", "Lux", "Vendetta", "Fortuna", "Tempus", "Carnaval", "Mafioso", "Bandolero", "Vida Loca", "Fuego", "Plata", "Dolce Vita", "Kamikaze", "Shinobi", "Ronin", "Akira", "Tokyo Drift", "Neo", "Cyber", "Matrix", "Chrome", "Overdrive", "Afterlife", "Blackout", "Nightcall", "Lowkey", "Highway", "Midnight", "Starboy", "Lost Boy", "Heartbreak", "Paranoia", "Nostalgia", "Dopamine", "Adrénaline", "Kryptonite", "Purple Rain"];
+const T_ART = ["La Nuit", "Le Bruit", "Les Étoiles", "Le Silence", "La Rue", "Le Ciel", "La Zone", "Les Ombres", "Le Temps", "La Fumée", "Le Sang", "La Pluie", "Les Lumières", "Le Vide", "L'Envers", "La Chute", "Le Bloc", "La Mif", "Le Trône", "La Couronne"];
+const T_ART2 = ["du Bendo", "d'en bas", "du Nord", "du Sud", "des Anges", "des Rois", "de la Ville", "du Quartier", "sans fin", "d'après", "du Destin", "de minuit", "du Ghetto", "de l'Ouest", "des Loups", "du Béton", "d'Hiver", "de Paname", "des Damnés", "du Diable"];
+const T_PHRASE = ["Comme d'habitude", "Rien à perdre", "Pas le temps", "Tout pour la mif", "Jamais deux sans trois", "Loin d'ici", "Avant l'aube", "Après la pluie", "Sous les néons", "Entre deux mondes", "Sans filtre", "Hors catégorie", "Plus jamais pareil", "Rien n'a changé", "Tout est écrit", "Au-delà du réel", "Toujours debout", "Pas d'regrets", "Ni vu ni connu", "Dernier round", "Jusqu'au bout", "En apesanteur", "Mode avion", "Mode survie", "Ça va aller", "Plus haut que le ciel", "Fils de la rue", "Enfant du béton", "Né pour briller", "Vivre ou mourir"];
+const T_NUM = ["1997", "2001", "2003", "94", "93 Empire", "Code 91", "Zone 13", "140 BPM", "4h44", "00h00", "Bloc 7", "Bât. B", "RER D", "A86", "Ligne 13", "Tour 23", "Km 0", "99 problèmes", "24/7", "360°"];
+const T_SUFX = [" Vol. 1", " Vol. 2", " Vol. 3", " II", " III", " Deluxe", " (Réédition)", " Saison 2", " Chapitre I", " Chapitre II", " Part. 1", " Part. 2", " 2.0", " Prequel", " Reloaded", " — Côté obscur", " — L'épilogue", ": la suite"];
+const acronym = () => Array.from({ length: ri(3, 5) }, () => pickR("ABCDEFGHIJKLMNOPRSTVXZ".split(""))).join(".");
+const caps = s => s.toUpperCase();
+function newTitle() {
+  const r = Math.random();
+  let t;
+  if (r < 0.14) t = pickR(T_MONO);
+  else if (r < 0.26) t = pickR(T_LAT);
+  else if (r < 0.34) t = caps(pickR(Math.random() < 0.5 ? T_MONO : T_LAT));
+  else if (r < 0.42) t = acronym();
+  else if (r < 0.55) t = pickR(T_ART) + " " + pickR(T_ART2);
+  else if (r < 0.68) t = pickR(T_PHRASE);
+  else if (r < 0.76) t = pickR(T_NUM);
+  else if (r < 0.84) t = pickR(["Deux", "Trois", "Mille", "Cent", "Zéro"]) + " " + pickR(["frères", "mondes", "vies", "visages", "saisons", "étoiles", "nuits", "raisons", "fantômes", "rêves"]);
+  else if (r < 0.92) t = pickR(["Mode", "Projet", "Opération", "Dossier", "Code", "Section", "Fréquence"]) + " " + pickR(["Akimbo", "Noir", "Fantôme", "Ultra", "Zéro", "Omega", "Delta", "Cobra", "Phoenix", "Minuit", "Kamikaze", "Diamant", "Requiem", "Shadow", "Vortex"]);
+  else t = pickR(T_LAT) + " " + pickR(["x", "&", "//"]) + " " + pickR(T_MONO);
+  if (Math.random() < 0.22) t += pickR(T_SUFX);
+  return t;
+}
 const genLabel = d => d < 2000 ? "Légende" : d < 2010 ? "Années 2000" : d < 2018 ? "Années 2010" : "Nouvelle école";
 
 const DB = {};
@@ -109,19 +141,31 @@ function parseRaw() {
 parseRaw();
 
 // Talents fictifs
-const FN = ["Kenzo", "Nesko", "Zayn", "Saïko", "Rami", "Yanis", "Moussa", "Ilan", "Wassim", "Tony", "Bakary", "Sékou", "Naël", "Amine", "Lenny", "Djibril", "Ryad", "Elio", "Mehdi", "Issa", "Soan", "Malik", "Inès", "Maya", "Lina", "Nora", "Kenza", "Yasmine", "Oumar", "Teddy", "Wally", "Jordy", "Kaïs", "Sami", "Noé", "Rayan", "Aïcha", "Sofia", "Milo", "Enzo"];
-const SUF = ["", "", " La Menace", " Mula", " Cash", " Lux", " Noir", " Nova", " Saphir", " 404", " Blanco", " Zéro", " Kaïra", " du Sud", " Vibes", " Prime"];
-const PRE = ["", "", "", "Lil ", "Young ", "Big ", "MC ", "Petit "];
+const FN = ["Kenzo", "Nesko", "Zayn", "Saïko", "Rami", "Yanis", "Moussa", "Ilan", "Wassim", "Tony", "Bakary", "Sékou", "Naël", "Amine", "Lenny", "Djibril", "Ryad", "Elio", "Mehdi", "Issa", "Soan", "Malik", "Inès", "Maya", "Lina", "Nora", "Kenza", "Yasmine", "Oumar", "Teddy", "Wally", "Jordy", "Kaïs", "Sami", "Noé", "Rayan", "Aïcha", "Sofia", "Milo", "Enzo",
+  "Sacha", "Nassim", "Ibra", "Lassana", "Mamadou", "Yacine", "Bilal", "Hamid", "Ziggy", "Jaden", "Kylian", "Nolan", "Timéo", "Akim", "Omar", "Souleymane", "Ismaël", "Ali", "Kader", "Djaz", "Luka", "Nino", "Valentin", "Léo", "Hugo", "Aaron", "Mathis", "Liam", "Kenji", "Tao", "Shay", "Lyna", "Jade", "Imane", "Myriam", "Selma", "Zoé"];
+const NICK = ["Sanji", "Zoro", "Kaizen", "Shinra", "Kurama", "Rengoku", "Itachi", "Madara", "Ryuk", "Gojo", "Nami", "Kenpachi", "Byakuya", "Akaza", "Senku", "Light", "Vash", "Spike", "Jinx", "Vi", "Ekko", "Kayn", "Yasuo", "Akali", "Sion", "Vex", "Nyx", "Hades", "Ares", "Kronos", "Orion", "Zephyr", "Phoenix", "Corvo", "Raven", "Ghost", "Shadow", "Venom", "Blade", "Reaper", "Saint", "Prince", "Roi", "Lion", "Loup", "Tigre", "Cobra", "Gecko", "Moustique", "Fennec", "Pharaon", "Sultan", "Shogun", "Ronin", "Samouraï", "Kami", "Yokai", "Oni", "Neko", "Kitsune"];
+const SUF = ["", "", "", " La Menace", " Mula", " Cash", " Lux", " Noir", " Nova", " Saphir", " 404", " Blanco", " Zéro", " Kaïra", " du Sud", " Vibes", " Prime", " le Sauvage", " Sensei", " Baby", " Boy", " Kid", " Jr", " 2x", " 9.3"];
+const PRE = ["", "", "", "", "Lil ", "Young ", "Big ", "MC ", "Petit ", "Jeune ", "Bloody", "Yung ", "Saint ", "King ", "Don "];
+const leet = w => w.replace(/a/i, m => Math.random() < 0.5 ? "4" : m).replace(/e/i, m => Math.random() < 0.4 ? "3" : m).replace(/i/i, m => Math.random() < 0.4 ? "1" : m).replace(/o/i, m => Math.random() < 0.4 ? "0" : m);
 const FCITIES = ["Marseille", "Lyon", "Lille", "Toulouse", "Bordeaux", "Nantes", "Nice", "Montpellier", "Strasbourg", "Rennes", "Saint-Denis", "Évry", "Sarcelles", "Grigny", "Le Havre", "Reims", "Rouen", "Grenoble", "Clermont", "Nîmes"];
 const FSTYLES = ["Trap", "Drill", "Mélodique", "Boom bap", "Conscient", "Cloud", "Rap-chanté", "Afro", "Hyperpop", "Rage", "Plugg"];
+function rookieName() {
+  const r = Math.random(), fn = pickR(FN), nk = pickR(NICK);
+  if (r < 0.2) return (pickR(PRE) + fn + pickR(SUF)).trim();
+  if (r < 0.32) return pickR(["Bloody", "Lil ", "Young ", "Jeune ", "Saint ", "Yung "]) + nk;
+  if (r < 0.44) return leet(fn.toLowerCase()) + pickR(["", "", "01", "23", "77", "93", "91", "13", "06", "x"]);
+  if (r < 0.54) return pickR(["", "", ""]) + ri(2, 99) + fn.toLowerCase().slice(0, ri(3, 5)) + pickR(["y", "ky", "o", "a", ""]);
+  if (r < 0.64) return fn.charAt(0) + ri(2, 9) + fn.slice(1, 3).toLowerCase() + pickR(["l", "n", "s", "x", ""]);
+  if (r < 0.74) return nk + " " + pickR(["Gang", "Mafia", "2x", "Baby", "Kid", "Sensei", "Prime", "Le Sauvage", "La Menace"]);
+  if (r < 0.84) return pickR(["Lek", "Gem", "Dja", "Zak", "Sky", "Nek", "Yko", "Kay", "Rak", "Vex", "Sos", "Lyz", "Mok"]) + pickR(["chan", "roz", "ky", "zo", "lia", "neo", "ra", "x", "mo", "ji", "ko"]);
+  if (r < 0.92) return fn + " " + nk;
+  return pickR(["Au", "Bo", "Ka", "Mi", "Le", "Sa", "Zé"]) + pickR(["pinard", "zinho", "balou", "chito", "fedo", "mbappé", "ricco", "carlo"]);
+}
 function makeRookie(opts = {}) {
   let name, tries = 0;
-  do {
-    const fn = pickR(FN);
-    name = (pickR(PRE) + fn + pickR(SUF)).trim();
-    tries++;
-  } while ((DB[slug(name)] || (S && S.gen.some(g => g.name === name))) && tries < 40);
-  const female = ["Inès", "Maya", "Lina", "Nora", "Kenza", "Yasmine", "Aïcha", "Sofia"].some(f => name.includes(f));
+  do { name = rookieName(); tries++; }
+  while ((DB[slug(name)] || (S && S.gen.some(g => g.name === name))) && tries < 60);
+  const female = ["Inès", "Maya", "Lina", "Nora", "Kenza", "Yasmine", "Aïcha", "Sofia", "Lyna", "Jade", "Imane", "Myriam", "Selma", "Zoé", "Nami", "Jinx", "Vi", "Akali"].some(f => name.includes(f));
   const yr = S ? curYear() : START_YEAR;
   const pot = opts.pot || ri(55, 96);
   const plume = opts.plume || ri(32, 62), hit = opts.hit || ri(32, 66);
@@ -239,7 +283,7 @@ function createRelease({ owner, aid, type, q, promo = 0, feat = null, title, ext
   else { first = projBase(pop) * mult * (type === "ep" ? 0.38 : 1); unit = "eq"; }
   const baseline = sLike ? singleBase(w.pop) * (type === "etb" ? 0.32 : 1) : projBase(w.pop) * (type === "ep" ? 0.38 : 1);
   const perf = first / baseline;
-  const rel = { id: Math.random().toString(36).slice(2, 9), owner, aid, type, q: Math.round(q), title: title || newTitle(), week: S.week, cur: first, total: 0, age: 0, cert: 0, feat, promo, alive: true, unit, perf: +perf.toFixed(2), peak: 99 };
+  const rel = { id: Math.random().toString(36).slice(2, 9), owner, aid, type, q: Math.round(q), title: title || (type === "single" ? trackTitle() : newTitle()), week: S.week, cur: first, total: 0, age: 0, cert: 0, feat, promo, alive: true, unit, perf: +perf.toFixed(2), peak: 99 };
   // popularité + hype
   const gain = TYPES[type].w * (0.6 + clamp(perf - 0.7, -0.6, 2.5) * 1.6) * Math.pow(Math.max(0, 1 - w.pop / 106), 1.6) + (w.pop < 40 ? (40 - w.pop) * 0.045 * TYPES[type].w / 3 : 0);
   w.pop = clamp(w.pop + gain, 1, 100);
@@ -550,6 +594,8 @@ function evalCond(c) {
   }
   return { done: false, p: 0, txt: "" };
 }
+const reqList = a => !a.requires ? [] : Array.isArray(a.requires) ? a.requires : [a.requires];
+const reqMet = a => reqList(a).every(id => (S.ach || {})[id] !== undefined);
 const ACH = () => (window.ACHIEVEMENTS || []).filter(x => x && x.id && x.when);
 function checkAchievements() {
   if (!S) return;
@@ -557,14 +603,14 @@ function checkAchievements() {
   let got = false;
   ACH().forEach(a => {
     if (S.ach[a.id] !== undefined) return;
-    if (a.requires && S.ach[a.requires] === undefined) return;
+    if (!reqMet(a)) return;
     let res; try { res = evalCond(a.when); } catch (e) { return; }
     if (res.done) {
       S.ach[a.id] = S.week; got = true;
       if (a.reward) S.label.cash += a.reward;
       news(a.icon || "🏆", `Succès débloqué : ${a.title}${a.reward ? ` (+${fmtE(a.reward)})` : ""}`);
       modalQueue.push({ type: "ach", id: a.id });
-      ACH().filter(x => x.requires === a.id).forEach(x => modalQueue.push({ type: "achreveal", id: x.id }));
+      ACH().filter(x => reqList(x).includes(a.id) && reqMet(x)).forEach(x => modalQueue.push({ type: "achreveal", id: x.id }));
     }
   });
   if (got && !nextWeek.running) setTimeout(flushModals, 450);
@@ -575,7 +621,7 @@ function achHtml() {
     <div class="meter" style="margin:10px 0 6px"><i style="width:${list.length ? n / list.length * 100 : 0}%"></i></div>
     ${list.map(a => {
       const done = S.ach && S.ach[a.id] !== undefined;
-      if (!done && a.requires && (S.ach || {})[a.requires] === undefined) { const pre = ACH().find(x => x.id === a.requires); return `<div class="achrow locked dream"><div class="ic">🔒</div><div class="ut"><b>${a.dream ? "Succès rêve" : "Succès verrouillé"}</b><small>Débloque « ${esc(pre ? pre.title : a.requires)} » pour le révéler.</small></div></div>`; }
+      if (!done && !reqMet(a)) { const miss = reqList(a).filter(id => (S.ach || {})[id] === undefined).map(id => { const x = ACH().find(y => y.id === id); return "« " + esc(x ? x.title : id) + " »"; }); return `<div class="achrow locked dream"><div class="ic">🔒</div><div class="ut"><b>${a.dream ? "Succès rêve" : "Succès verrouillé"}</b><small>Débloque ${miss.join(" et ")} pour le révéler.</small></div></div>`; }
       if (!done && a.secret) return `<div class="achrow locked"><div class="ic">❔</div><div class="ut"><b>Succès secret</b><small>Continue à jouer pour le découvrir.</small></div></div>`;
       const r = done ? null : evalCond(a.when);
       return `<div class="achrow ${done ? "done" : ""} ${a.dream ? "dream" : ""}"><div class="ic">${a.icon || "🏆"}</div><div class="ut"><b>${a.dream ? "✨ " : ""}${esc(a.title)}</b><small>${esc(a.desc || "")}</small>
@@ -667,7 +713,38 @@ function tabBtn(id, label, badge) {
   return `<button class="${TAB === id ? "on" : ""}" data-act="tab" data-v="${id}" data-tut="tab-${id}">${ICONS[id]}<span>${label}</span>${badge ? `<i class="badge">${badge}</i>` : ""}</button>`;
 }
 
+// ---------- sections dépliantes
+let FOLDS = {};
+try { FOLDS = JSON.parse(localStorage.getItem("rapmanager:folds") || "{}"); } catch (e) {}
+const saveFolds = () => { try { localStorage.setItem("rapmanager:folds", JSON.stringify(FOLDS)); } catch (e) {} };
+function applyFolds(root) {
+  const heads = Array.from(root.querySelectorAll("main h3.sec, .foldable h3.sec"));
+  heads.forEach(h => {
+    if (h.dataset.folded) return;
+    h.dataset.folded = "1";
+    const scope = h.closest(".foldable") ? "sheet" : TAB;
+    const key = scope + ":" + (h.firstChild ? h.firstChild.textContent.trim() : h.textContent.trim());
+    const body = document.createElement("div"); body.className = "fold-b";
+    const inner = document.createElement("div"); inner.className = "in";
+    body.appendChild(inner);
+    let n = h.nextSibling;
+    while (n && !(n.nodeType === 1 && n.matches("h3.sec"))) { const next = n.nextSibling; inner.appendChild(n); n = next; }
+    h.parentNode.insertBefore(body, h.nextSibling);
+    h.classList.add("fold-h");
+    h.insertAdjacentHTML("beforeend", '<svg class="fchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>');
+    if (FOLDS[key]) { h.classList.add("closed"); body.classList.add("closed"); }
+    h.addEventListener("click", ev => {
+      if (ev.target.closest("a, button")) return;
+      const c = !h.classList.contains("closed");
+      h.classList.toggle("closed", c); body.classList.toggle("closed", c);
+      if (c) FOLDS[key] = 1; else delete FOLDS[key];
+      saveFolds(); SFX.play(c ? "toggle-switch-off" : "toggle-switch-on");
+    });
+  });
+}
+
 function hydrate(root) {
+  applyFolds(root);
   $$("canvas[data-portrait]", root).forEach(cv => {
     const a = A(cv.dataset.portrait); if (!a) return;
     cv.width = 16; cv.height = 16;
@@ -753,7 +830,10 @@ function scrArtists() {
     S.roster.map((r, i) => {
       const a = A(r.id), w = W(r.id);
       const left = r.contract.end - S.week;
-      return `<div class="card" ${i === 0 ? 'data-tut="roster-card"' : ""}>
+      const small = !!FOLDS["card:" + r.id];
+      return `<div class="card rosterc ${small ? "compact" : ""}" ${i === 0 ? 'data-tut="roster-card"' : ""}>
+        <button class="cardfold" data-act="cardfold" data-id="${r.id}" aria-label="Replier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+        ${small ? `<div class="mini" data-act="cardfold" data-id="${r.id}">${portrait(r.id)}<div class="info"><b>${esc(a.name)}</b><span>${ACTS[r.act].e} ${ACTS[r.act].n} · ⚡${Math.round(r.energy)} · 🙂${Math.round(r.morale)} · ${r.tracks.length}🎵</span></div><span class="tag gold num">${ovr(r.id)}</span><span class="tag acc num">#${S.ranks[r.id]}</span></div>` : ""}
         <div class="rcard">
           <div class="scene" data-act="artist" data-id="${r.id}"><canvas class="px" data-scene="${r.id}" data-kind="${r.act}"></canvas><span class="lbl ${r.act}"><i></i>${ACTS[r.act].n}</span></div>
           <div style="min-width:0" data-act="artist" data-id="${r.id}">
@@ -985,7 +1065,7 @@ function artistHtml(id) {
   const r = rosterOf(id), a = A(id), w = W(id);
   const left = r.contract.end - S.week;
   const disco = S.releases.filter(x => x.aid === id).sort((x, y) => y.week - x.week);
-  return `<div class="scene"><canvas class="px" data-scene="${id}" data-kind="${r.act}"></canvas><span class="lbl ${r.act}"><i></i>${ACTS[r.act].lbl}</span></div>
+  return `<div class="foldable"><div class="scene"><canvas class="px" data-scene="${id}" data-kind="${r.act}"></canvas><span class="lbl ${r.act}"><i></i>${ACTS[r.act].lbl}</span></div>
     <div class="flex between mt12"><h2>${esc(a.name)}</h2><span class="tag acc num" style="font-size:13px">#${S.ranks[id]} live</span></div>
     <div class="tags"><span class="tag">${a.style}</span><span class="tag">${esc(a.city)}</span><span class="tag">${a.real ? genLabel(a.debut) + " · depuis " + a.debut : "Talent fictif"}</span></div>
     <div class="statgrid">
@@ -1014,7 +1094,7 @@ function artistHtml(id) {
     <div class="flex between mt8"><span class="muted">Sons en stock</span><b>${r.tracks.length} · qualité moy. ${r.tracks.length ? Math.round(r.tracks.reduce((s, t) => s + t.q, 0) / r.tracks.length) : "—"}</b></div></div>
     ${disco.length ? `<h3 class="sec">Discographie</h3><div class="card">${disco.map(x => { const c = certOf(x); return `<div class="feed-item"><div class="ic">${x.type === "album" ? "💿" : x.type === "ep" ? "📀" : "🎵"}</div><div style="flex:1"><p><b>${esc(x.title)}</b> ${c ? `<span class="cert ${c.cls}">${c.name}</span>` : ""}</p><small>${TYPES[x.type].n} · ${dateLbl(x.week)} · ${fmtN(x.total)} ${x.unit === "streams" ? "streams" : "ventes"}</small></div></div>`; }).join("")}</div>` : ""}
     <div class="row-btns"><button class="btn pri" data-act="newsingle" data-id="${id}">🎵 Single</button><button class="btn" data-act="newrel" data-id="${id}">💿 EP / Album</button></div>
-    <button class="btn danger block mt8" data-act="fire" data-id="${id}">Rompre le contrat (${fmtE(Math.round(price(id) * 0.25))})</button>`;
+    <button class="btn danger block mt8" data-act="fire" data-id="${id}">Rompre le contrat (${fmtE(Math.round(price(id) * 0.25))})</button></div>`;
 }
 
 // ---------- développement (améliorations)
@@ -1392,6 +1472,7 @@ const ACT = {
   next() { nextWeek(); },
   tab(d) { if (TAB !== d.v) { TAB = d.v; SFX.play("tab-switch"); render(); $("main").scrollTop = 0; } tutEvent("tab:" + d.v); },
   settings() { openSheet(settingsHtml()); },
+  cardfold(d) { const k = "card:" + d.id; if (FOLDS[k]) delete FOLDS[k]; else FOLDS[k] = 1; saveFolds(); SFX.play(FOLDS[k] ? "toggle-switch-off" : "toggle-switch-on"); render(); },
   achlist() { closeSheet(true); openSheet(achHtml()); },
   closesheet() { closeSheet(); },
   upgrade() {
@@ -1574,6 +1655,27 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("change", e => { if (e.target.dataset.input === "lim" && TAB === "artists") render(); });
+
+// ---------- swipe gauche / droite pour changer d'onglet
+const TAB_ORDER = ["home", "artists", "releases", "market", "charts"];
+let swipe = null;
+document.addEventListener("touchstart", e => {
+  if (!S || sheetOpen() || e.touches.length !== 1) { swipe = null; return; }
+  const t = e.target;
+  if (t.closest(".chips, input, .seg, .tracklist, .opt-grid, nav.tabs")) { swipe = null; return; }
+  swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+}, { passive: true });
+document.addEventListener("touchend", e => {
+  if (!swipe) return;
+  const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y, dt = Date.now() - swipe.t;
+  swipe = null;
+  if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6 || dt > 700) return;
+  const i = TAB_ORDER.indexOf(TAB), ni = i + (dx < 0 ? 1 : -1);
+  if (ni < 0 || ni >= TAB_ORDER.length) return;
+  TAB = TAB_ORDER[ni]; SFX.play("tab-switch"); render();
+  const m = $("main"); if (m) { m.scrollTop = 0; m.classList.add(dx < 0 ? "slide-l" : "slide-r"); }
+  tutEvent("tab:" + TAB);
+}, { passive: true });
 
 // bouton retour Android (Capacitor) / Échap
 document.addEventListener("keydown", e => { if (e.key === "Escape" && sheetOpen()) closeSheet(); });
