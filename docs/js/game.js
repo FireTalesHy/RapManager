@@ -48,6 +48,7 @@ const PROMOS = [
 ];
 const TYPES = {
   single: { n: "Single", min: 1, max: 2, w: 3 },
+  etb: { n: "Empty the bin", min: 2, max: 15, w: 1.6 },
   ep: { n: "EP", min: 4, max: 8, w: 4 },
   album: { n: "Album", min: 10, max: 18, w: 6 }
 };
@@ -80,6 +81,8 @@ const PUSHES = [
 const viralChance = id => clamp(0.18 + W(id).hit / 400, 0.18, 0.45);
 const TRACK_W = ["Nuit", "Bendo", "Zone", "Kichta", "Mélo", "Solo", "Vroum", "Paname", "Sans toi", "Tempête", "Rari", "Ciel", "Bimbo", "Loin", "Gang", "Miroir", "Flash", "Lumière", "Pétale", "Chrome", "Ice", "Sakura", "Matrix", "Drip", "Nuage", "Larmes", "Vibe", "Daron", "Tchoin", "Hors-série", "Comète", "Bolide", "Fantôme", "Néon", "Gelato", "Tunnel", "Cartel", "Salut", "Wesh", "Ninja"];
 const trackTitle = () => pickR(TRACK_W) + (Math.random() < 0.3 ? " " + pickR(["#2", "Remix", "Freestyle", "Interlude", "(Intro)", "Part. II"]) : "");
+// Empty the bin : sert de promo au prochain EP/album sorti dans les 12 semaines
+const etbBoost = id => { const e = W(id).etb; return e && S.week - e.week <= 12 ? 1 + Math.min(0.3, 0.035 * e.n) : 1; };
 const hasOut = r => r.rel.length > 0 || (r.singles && r.singles.length > 0);
 
 const STUDIO = [
@@ -228,19 +231,20 @@ function createRelease({ owner, aid, type, q, promo = 0, feat = null, title, ext
   let pop = w.pop;
   if (feat) pop = Math.min(100, pop + W(feat).pop * 0.18);
   const hM = 0.75 + w.hype / 100 * 0.6;
-  const fatigue = type === "single" ? ((S.week - (w.lastSingle ?? -99)) < 3 ? 0.7 : 1) : ((S.week - w.lastRel) < 6 ? 0.75 : 1);
+  const sLike = type === "single" || type === "etb";
+  const fatigue = sLike ? ((S.week - (w.lastSingle ?? -99)) < 3 ? 0.7 : 1) : ((S.week - w.lastRel) < 6 ? 0.75 : 1);
   const mult = qMult(q) * hM * p.m * fatigue * extra * rnd(0.82, 1.2);
   let first, unit;
-  if (type === "single") { first = singleBase(pop) * mult; unit = "streams"; }
+  if (sLike) { first = singleBase(pop) * mult * (type === "etb" ? 0.32 : 1); unit = "streams"; }
   else { first = projBase(pop) * mult * (type === "ep" ? 0.38 : 1); unit = "eq"; }
-  const baseline = type === "single" ? singleBase(w.pop) : projBase(w.pop) * (type === "ep" ? 0.38 : 1);
+  const baseline = sLike ? singleBase(w.pop) * (type === "etb" ? 0.32 : 1) : projBase(w.pop) * (type === "ep" ? 0.38 : 1);
   const perf = first / baseline;
   const rel = { id: Math.random().toString(36).slice(2, 9), owner, aid, type, q: Math.round(q), title: title || newTitle(), week: S.week, cur: first, total: 0, age: 0, cert: 0, feat, promo, alive: true, unit, perf: +perf.toFixed(2), peak: 99 };
   // popularité + hype
   const gain = TYPES[type].w * (0.6 + clamp(perf - 0.7, -0.6, 2.5) * 1.6) * Math.pow(Math.max(0, 1 - w.pop / 106), 1.6) + (w.pop < 40 ? (40 - w.pop) * 0.045 * TYPES[type].w / 3 : 0);
   w.pop = clamp(w.pop + gain, 1, 100);
   w.hype = clamp(w.hype + 22 + p.h + hypeBonus, 0, 100);
-  if (type === "single") w.lastSingle = S.week; else w.lastRel = S.week;
+  if (sLike) w.lastSingle = S.week; else w.lastRel = S.week;
   if (feat) { W(feat).hype = clamp(W(feat).hype + 8, 0, 100); }
   rel.gain = +gain.toFixed(1);
   return rel;
@@ -510,7 +514,7 @@ function evalCond(c) {
       return { done: best <= c.rank, p: clamp(c.rank / best, 0, 1), txt: `Meilleur rang : #${best}` };
     }
     case "projects": {
-      const kinds = { album: ["album"], ep: ["ep"], single: ["single"], project: ["ep", "album"] }[c.kind || "project"] || ["ep", "album"];
+      const kinds = { album: ["album"], ep: ["ep"], single: ["single"], etb: ["etb"], project: ["ep", "album"] }[c.kind || "project"] || ["ep", "album"];
       const specific = c.artist && !["any", "fictif"].includes(c.artist);
       const rels = S.releases.filter(r => r.owner === "me" && kinds.includes(r.type) && matchArtist(c.artist, r.aid) && (!specific || S.week - r.week < 52));
       let n = rels.length;
@@ -756,15 +760,15 @@ function scrReleases() {
   const seg = VIEW.relSeg || "all";
   let mine = S.releases.slice().sort((a, b) => b.week - a.week);
   if (seg === "proj") mine = mine.filter(r => r.type !== "single");
-  if (seg === "single") mine = mine.filter(r => r.type === "single");
+  if (seg === "single") mine = mine.filter(r => r.type === "single" || r.type === "etb");
   const live = mine.filter(r => r.alive), past = mine.filter(r => !r.alive);
   const relRow = r => {
-    const a = A(r.aid), c = certOf(r), sg = r.type === "single";
+    const a = A(r.aid), c = certOf(r), sg = r.type === "single" || r.type === "etb", etb = r.type === "etb";
     return `<div class="card ${sg ? "single-card" : ""}"><div class="rel">
       <div class="cover ${sg ? "vinyl" : ""}" style="background:${STYLE_COL[a.style]}"><canvas class="px" data-cover="${r.aid}"></canvas>${sg ? `<i class="hole"></i>` : ""}</div>
       <div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.title)}</b>
       <span class="muted" style="font-size:12px">${esc(a.name)}${r.feat ? " feat. " + esc(A(r.feat).name) : ""} · Q${r.q}</span>
-      <div class="tags">${sg ? `<span class="tag pink">🎵 Single</span>` : `<span class="tag acc">💿 ${TYPES[r.type].n}</span>`}${r.viral ? `<span class="tag gold">🔥 Viral</span>` : ""}${r.clip ? `<span class="tag">🎬 ${CLIPS[r.clip].n}</span>` : ""}${r.singlesIn ? `<span class="tag">${r.singlesIn} single${r.singlesIn > 1 ? "s" : ""} inclus</span>` : ""}${c ? `<span class="cert ${c.cls}">${c.name}</span>` : ""}<span class="tag">Peak #${r.peak < 99 ? r.peak : "—"}</span></div></div>
+      <div class="tags">${etb ? `<span class="tag pink">🗑️ Empty the bin · ${r.nTracks} sons</span>` : sg ? `<span class="tag pink">🎵 Single</span>` : `<span class="tag acc">💿 ${TYPES[r.type].n}</span>`}${r.viral ? `<span class="tag gold">🔥 Viral</span>` : ""}${r.clip ? `<span class="tag">🎬 ${CLIPS[r.clip].n}</span>` : ""}${r.singlesIn ? `<span class="tag">${r.singlesIn} single${r.singlesIn > 1 ? "s" : ""} inclus</span>` : ""}${c ? `<span class="cert ${c.cls}">${c.name}</span>` : ""}<span class="tag">Peak #${r.peak < 99 ? r.peak : "—"}</span></div></div>
       <div class="right" style="text-align:right"><b class="num">${fmtN(r.total)}</b><small class="muted" style="font-size:11px">${r.unit === "streams" ? "streams" : "ventes"}</small>${r.alive ? `<div style="font-size:11px" class="up num">+${fmtN(r.cur)}/sem</div>` : ""}</div>
     </div></div>`;
   };
@@ -1076,14 +1080,14 @@ function relHtml() {
   if (enough) {
     let pop = w.pop; if (R.feat) pop = Math.min(100, pop + W(R.feat).pop * 0.18);
     const m = qMult(q) * (0.75 + w.hype / 100 * 0.6) * promo.m * ((S.week - w.lastRel) < 6 ? 0.75 : 1);
-    forecast = projBase(pop) * m * (R.type === "ep" ? 0.38 : 1) * (1 + nSingles * 0.08);
+    forecast = projBase(pop) * m * (R.type === "ep" ? 0.38 : 1) * (1 + nSingles * 0.08) * etbBoost(R.aid);
   }
   const feats = S.roster.filter(x => x.id !== R.aid);
   return `<h2>💿 EP / Album</h2><p class="muted" style="margin:0">Un vrai projet : il compte dans le rythme de l'artiste (${maxProj(R.aid)}/an) et fait les ventes.</p>
     <h3 class="sec">Artiste</h3>
     <div class="chips">${S.roster.map(x => `<button class="chip ${x.id === R.aid ? "on" : ""}" data-act="rel-aid" data-v="${x.id}">${esc(A(x.id).name)} · ${x.tracks.length}🎵</button>`).join("")}</div>
     <h3 class="sec">Format</h3>
-    <div class="opt-grid" style="grid-template-columns:1fr 1fr">${Object.entries(TYPES).filter(([k]) => k !== "single").map(([k, t]) => `<button class="opt ${R.type === k ? "on" : ""}" data-act="rel-type" data-v="${k}" ${avail < t.min ? "disabled" : ""}><b>${t.n}</b><small>${t.min}${t.max > t.min ? "–" + t.max : ""} son${t.max > 1 ? "s" : ""}</small></button>`).join("")}</div>
+    <div class="opt-grid" style="grid-template-columns:1fr 1fr">${Object.entries(TYPES).filter(([k]) => k === "ep" || k === "album").map(([k, t]) => `<button class="opt ${R.type === k ? "on" : ""}" data-act="rel-type" data-v="${k}" ${avail < t.min ? "disabled" : ""}><b>${t.n}</b><small>${t.min}${t.max > t.min ? "–" + t.max : ""} son${t.max > 1 ? "s" : ""}</small></button>`).join("")}</div>
     ${enough && T.max > T.min ? `<div class="field"><label>Nombre de titres <b class="num" id="rv-n">${R.n}</b></label><input type="range" min="${T.min}" max="${Math.min(T.max, avail)}" value="${R.n}" data-input="reln"></div>` : ""}
     <h3 class="sec">Promo</h3>
     <div class="opt-grid" style="grid-template-columns:repeat(5,1fr)">${PROMOS.map((p, i) => `<button class="opt ${R.promo === i ? "on" : ""}" data-act="rel-promo" data-v="${i}" style="padding:10px 2px" ${S.label.cash < p.c ? "disabled" : ""}><b style="font-size:12px">${p.n}</b><small>${p.c ? fmtE(p.c) : "0 €"}</small></button>`).join("")}</div>
@@ -1092,6 +1096,7 @@ function relHtml() {
     <div class="flex"><input class="text" value="${esc(R.title)}" maxlength="40" data-input="reltitle"><button class="iconbtn" style="height:48px;width:48px" data-act="rel-rnd">🎲</button></div>
     <div class="card mt16">
       <div class="flex between"><span class="muted">Qualité estimée</span><b class="num">${enough ? Math.round(q) + "/100" : "—"}</b></div>
+      ${etbBoost(R.aid) > 1 ? `<div class="flex between mt8"><span class="muted">Boost Empty the bin</span><b class="num up">+${Math.round((etbBoost(R.aid) - 1) * 100)} % ventes</b></div>` : ""}
       <div class="flex between mt8"><span class="muted">Singles déjà sortis inclus</span><b class="num">${nSingles ? nSingles + " (+" + nSingles * 8 + " % ventes)" : "aucun"}</b></div>
       <div class="flex between mt8"><span class="muted">Prévision 1ʳᵉ semaine</span><b class="num">${enough ? "~" + fmtN(forecast) + " ventes" : "—"}</b></div>
       <div class="flex between mt8"><span class="muted">Coût promo</span><b class="num">${fmtE(promo.c)}</b></div>
@@ -1114,8 +1119,9 @@ function doRelease() {
   r.tracks = sorted.slice(R.n);
   S.label.cash -= PROMOS[R.promo].c;
   const nSingles = Math.min(4, used.filter(t => t.single).length);
-  const rel = createRelease({ owner: "me", aid: R.aid, type: R.type, q, promo: R.promo, feat: R.feat || null, title: R.title, extra: 1 + nSingles * 0.08 });
+  const rel = createRelease({ owner: "me", aid: R.aid, type: R.type, q, promo: R.promo, feat: R.feat || null, title: R.title, extra: (1 + nSingles * 0.08) * etbBoost(R.aid) });
   rel.singlesIn = nSingles;
+  if (etbBoost(R.aid) > 1) { rel.etbBoost = Math.round((etbBoost(R.aid) - 1) * 100); W(R.aid).etb = null; }
   if (R.feat) { const fr = rosterOf(R.feat); if (fr) fr.energy = clamp(fr.energy - 5, 0, 100); }
   S.releases.push(rel); r.rel.push(S.week); S.stats.releases++;
   r.morale = clamp(r.morale + 6, 0, 100);
@@ -1134,6 +1140,7 @@ function doRelease() {
 let SG = null;
 function singleHtml() {
   const G = SG;
+  if (G.mode === "etb") return etbHtml();
   const r = rosterOf(G.aid), a = A(G.aid), w = W(G.aid);
   const fresh = r.tracks.filter(t => !t.single).sort((x, y) => y.q - x.q);
   if (!fresh.find(t => t.id === G.track)) { G.track = fresh[0] ? fresh[0].id : null; G.title = fresh[0] ? tTitle(fresh[0]) : G.title; }
@@ -1147,7 +1154,7 @@ function singleHtml() {
     forecast = singleBase(pop) * qMult(tr.q) * (0.75 + w.hype / 100 * 0.6) * clip.m * push.m * (spam ? 0.7 : 1);
   }
   const feats = S.roster.filter(x => x.id !== G.aid);
-  return `<h2>🎵 Nouveau single</h2><p class="muted" style="margin:0">Un seul son, pour faire parler. Les singles ne comptent pas dans le rythme de projets et restent dans le stock pour le prochain album.</p>
+  return `<h2>🎵 Nouveau single</h2>${modeSeg()}<p class="muted" style="margin:0">Un seul son, pour faire parler. Les singles ne comptent pas dans le rythme de projets et restent dans le stock pour le prochain album.</p>
     <h3 class="sec">Artiste</h3>
     <div class="chips">${S.roster.map(x => `<button class="chip ${x.id === G.aid ? "on" : ""}" data-act="sg-aid" data-v="${x.id}">${esc(A(x.id).name)} · ${x.tracks.filter(t => !t.single).length}🎵</button>`).join("")}</div>
     <h3 class="sec">Choisis le son <span class="muted">${fresh.length} inédit${fresh.length > 1 ? "s" : ""}</span></h3>
@@ -1168,6 +1175,64 @@ function singleHtml() {
       ${spam ? `<p style="color:var(--orange);font-size:12.5px;margin:10px 0 0">⚠️ Un single est sorti il y a moins de 3 semaines : le public sature (−30 %).</p>` : ""}
     </div>
     <button class="btn pri block mt12" data-act="sg-go" ${!tr || S.label.cash < cost ? "disabled" : ""}>🎵 Sortir « ${esc(G.title)} »</button>`;
+}
+
+const modeSeg = () => `<div class="seg" style="margin:6px 0 12px"><button class="${SG.mode !== "etb" ? "on" : ""}" data-act="sg-mode" data-v="single">🎵 Single</button><button class="${SG.mode === "etb" ? "on" : ""}" data-act="sg-mode" data-v="etb">🗑️ Empty the bin</button></div>`;
+
+function etbHtml() {
+  const G = SG;
+  const r = rosterOf(G.aid), a = A(G.aid), w = W(G.aid);
+  const pool = r.tracks.filter(t => !t.single).sort((x, y) => x.q - y.q);
+  G.sel = (G.sel || []).filter(id => pool.find(t => t.id === id));
+  const sel = pool.filter(t => G.sel.includes(t.id));
+  const n = sel.length, T = TYPES.etb;
+  const avgQ = n ? sel.reduce((s2, t) => s2 + t.q, 0) / n : 0;
+  const recent = w.etb && S.week - w.etb.week < 8;
+  const boost = 1 + Math.min(0.3, 0.035 * n);
+  let forecast = 0;
+  if (n >= T.min) forecast = singleBase(w.pop) * 0.32 * qMult(avgQ) * (0.75 + w.hype / 100 * 0.6) * (1 + 0.15 * (n - 1)) * (recent ? 0.6 : 1);
+  return `<h2>🗑️ Empty the bin</h2>${modeSeg()}<p class="muted" style="margin:0">Vide les fonds de tiroir : plein de sons d'un coup, sans clip ni promo, gratuit. Ça nourrit les fans, fait monter la hype et sert de promo au prochain EP / album.</p>
+    <h3 class="sec">Artiste</h3>
+    <div class="chips">${S.roster.map(x => `<button class="chip ${x.id === G.aid ? "on" : ""}" data-act="sg-aid" data-v="${x.id}">${esc(A(x.id).name)} · ${x.tracks.filter(t => !t.single).length}🎵</button>`).join("")}</div>
+    <h3 class="sec">Sons à vider <span class="muted">${n} / ${Math.min(T.max, pool.length)} sélectionnés</span></h3>
+    ${pool.length >= T.min ? `<div class="flex" style="gap:6px;margin-bottom:8px"><button class="chip" data-act="etb-all" data-v="low">Les plus faibles</button><button class="chip" data-act="etb-all" data-v="all">Tout</button><button class="chip" data-act="etb-all" data-v="none">Aucun</button></div>
+      <div class="tracklist">${pool.map(t => { const on = G.sel.includes(t.id); return `<button class="trk chk ${on ? "on" : ""}" data-act="etb-tog" data-v="${t.id}"><span class="box">${on ? "✓" : ""}</span><span class="tn">${esc(tTitle(t))}</span><span class="tq ${t.q >= 75 ? "hi" : t.q >= 55 ? "mid" : ""}">Q${t.q}</span></button>`; }).join("")}</div>`
+      : `<div class="empty"><div class="e">🎙️</div>Il faut au moins ${T.min} sons inédits : envoie ${esc(a.name)} au studio.</div>`}
+    <h3 class="sec">Titre</h3>
+    <div class="flex"><input class="text" value="${esc(G.etbTitle)}" maxlength="40" data-input="etbtitle"><button class="iconbtn" style="height:48px;width:48px" data-act="etb-rnd">🎲</button></div>
+    <div class="card mt16">
+      <div class="flex between"><span class="muted">Sons</span><b class="num">${n}</b></div>
+      <div class="flex between mt8"><span class="muted">Qualité moyenne</span><b class="num">${n ? Math.round(avgQ) + "/100" : "—"}</b></div>
+      <div class="flex between mt8"><span class="muted">Prévision 1ʳᵉ semaine</span><b class="num">${n >= T.min ? "~" + fmtN(forecast) + " streams" : "—"}</b></div>
+      <div class="flex between mt8"><span class="muted">Hype</span><b class="num up">+${Math.min(35, 6 + n * 3)}</b></div>
+      <div class="flex between mt8"><span class="muted">Promo du prochain EP / album (12 sem.)</span><b class="num up">${n >= T.min ? "+" + Math.round((boost - 1) * 100) + " % ventes" : "—"}</b></div>
+      <div class="flex between mt8"><span class="muted">Coût</span><b class="num">0 €</b></div>
+      ${recent ? `<p style="color:var(--orange);font-size:12.5px;margin:10px 0 0">⚠️ Un Empty the bin est sorti il y a moins de 8 semaines : effet réduit.</p>` : ""}
+      <p class="muted" style="font-size:12px;margin:10px 0 0">Les sons vidés quittent le stock. Ne compte pas dans le rythme de projets.</p>
+    </div>
+    <button class="btn pri block mt12" data-act="etb-go" ${n < T.min || n > T.max ? "disabled" : ""}>🗑️ Vider ${n} son${n > 1 ? "s" : ""}</button>`;
+}
+
+function doETB() {
+  const G = SG, r = rosterOf(G.aid), w = W(G.aid), a = A(G.aid);
+  const sel = r.tracks.filter(t => !t.single && G.sel.includes(t.id));
+  const n = sel.length; if (n < TYPES.etb.min || n > TYPES.etb.max) return;
+  const avgQ = sel.reduce((s2, t) => s2 + t.q, 0) / n;
+  const recent = w.etb && S.week - w.etb.week < 8;
+  const rel = createRelease({ owner: "me", aid: G.aid, type: "etb", q: avgQ, promo: 0, title: G.etbTitle,
+    extra: (1 + 0.15 * (n - 1)) * (recent ? 0.6 : 1), hypeBonus: Math.min(35, 6 + n * 3) - 22 });
+  rel.nTracks = n;
+  r.tracks = r.tracks.filter(t => !G.sel.includes(t.id));
+  w.etb = { week: S.week, n: recent ? Math.round(n / 2) : n };
+  r.singles = r.singles || []; r.singles.push(S.week);
+  r.morale = clamp(r.morale + (a.envie > 70 ? 6 : 2), 0, 100);
+  S.releases.push(rel); S.stats.releases++;
+  S.stats.etb = (S.stats.etb || 0) + 1;
+  news("🗑️", `${a.name} vide ses tiroirs : « ${rel.title} » (${n} sons).`);
+  checkObjectives(); save(); closeSheet(true);
+  SFX.play("whoosh-short"); TAB = "releases"; render();
+  toast(`« ${rel.title} » : ${n} sons lâchés · prochain projet +${Math.round(Math.min(0.3, 0.035 * w.etb.n) * 100)} %`, "🗑️");
+  tutEvent("release");
 }
 
 function doSingle() {
@@ -1397,13 +1462,18 @@ const ACT = {
     openSheet(singleHtml());
   },
   relseg(d) { VIEW.relSeg = d.v; SFX.play("tap-ui-tick"); render(); },
-  "sg-aid"(d) { SG.aid = d.v; SG.track = null; if (SG.feat === d.v) SG.feat = ""; SFX.play("select-item"); updateSheet(singleHtml()); },
+  "sg-aid"(d) { SG.aid = d.v; SG.track = null; if (SG.mode === "etb") { SG.etbTitle = ""; SG.mode = "single"; ACT["sg-mode"]({ v: "etb" }); return; } if (SG.feat === d.v) SG.feat = ""; SFX.play("select-item"); updateSheet(singleHtml()); },
   "sg-track"(d) { SG.track = d.v; const t = rosterOf(SG.aid).tracks.find(x => x.id === d.v); if (t) SG.title = tTitle(t); SFX.play("select-item"); updateSheet(singleHtml()); },
   "sg-clip"(d) { SG.clip = +d.v; SFX.play("select-item"); updateSheet(singleHtml()); },
   "sg-push"(d) { SG.push = +d.v; SFX.play("select-item"); updateSheet(singleHtml()); },
   "sg-feat"(d) { SG.feat = d.v; SFX.play("select-item"); updateSheet(singleHtml()); },
   "sg-rnd"() { SG.title = trackTitle(); SFX.play("tap-ui-tick"); updateSheet(singleHtml()); },
   "sg-go"() { doSingle(); },
+  "sg-mode"(d) { SG.mode = d.v; if (d.v === "etb" && !SG.etbTitle) { const r = rosterOf(SG.aid); SG.etbTitle = "Empty the Bin Vol. " + (S.releases.filter(x => x.type === "etb" && x.aid === SG.aid).length + 1); SG.sel = r.tracks.filter(t => !t.single).sort((x, y) => x.q - y.q).slice(0, 5).map(t => t.id); } SFX.play("tab-switch"); updateSheet(singleHtml()); },
+  "etb-tog"(d) { SG.sel = SG.sel || []; const i = SG.sel.indexOf(d.v); if (i >= 0) SG.sel.splice(i, 1); else if (SG.sel.length < TYPES.etb.max) SG.sel.push(d.v); SFX.play("select-item"); updateSheet(singleHtml()); },
+  "etb-all"(d) { const pool = rosterOf(SG.aid).tracks.filter(t => !t.single).sort((x, y) => x.q - y.q); SG.sel = d.v === "none" ? [] : d.v === "all" ? pool.slice(0, TYPES.etb.max).map(t => t.id) : pool.slice(0, Math.max(2, Math.ceil(pool.length / 2))).slice(0, TYPES.etb.max).map(t => t.id); SFX.play("tap-ui-tick"); updateSheet(singleHtml()); },
+  "etb-rnd"() { SG.etbTitle = pickR(["Empty the Bin", "Fonds de tiroir", "Chutes", "Loosies", "Archives", "Inédits", "Dossier caché", "B-Sides"]) + " Vol. " + ri(1, 4); SFX.play("tap-ui-tick"); updateSheet(singleHtml()); },
+  "etb-go"() { doETB(); },
   "rel-aid"(d) { REL.aid = d.v; REL.feat = REL.feat === d.v ? "" : REL.feat; const r = rosterOf(d.v); if (r.tracks.length < TYPES[REL.type].min) REL.type = "ep"; REL.n = 99; SFX.play("select-item"); updateSheet(relHtml()); },
   "rel-type"(d) { REL.type = d.v; REL.n = 99; SFX.play("select-item"); updateSheet(relHtml()); },
   "rel-promo"(d) { REL.promo = +d.v; SFX.play("select-item"); updateSheet(relHtml()); },
@@ -1473,6 +1543,8 @@ document.addEventListener("input", e => {
     const b = $('[data-act="sign"]'); if (b) { const ok = S.label.cash >= N.advance; b.disabled = !ok; b.textContent = ok ? "Proposer le contrat" : "Fonds insuffisants"; }
   } else if (k === "reln") {
     REL.n = +el.value; updateSheet(relHtml());
+  } else if (k === "etbtitle") {
+    SG.etbTitle = el.value || "Empty the Bin";
   } else if (k === "sgtitle") {
     SG.title = el.value || "Sans titre";
     const b = $('[data-act="sg-go"]'); if (b) b.textContent = `🎵 Sortir « ${SG.title} »`;

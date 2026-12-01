@@ -357,3 +357,7 @@ input.text:focus { border-color: var(--accent); }
 .achrow .ut .pg { margin-top: 3px; font-size: 11px; color: var(--dim); }
 .achrow .rw { font-size: 12px; font-weight: 800; color: var(--dim); flex: none; }
 .achrow .rw.ok { color: var(--green); }
+
+/* ---------- Empty the bin ---------- */
+.trk.chk .box { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--line2); flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #fff; }
+.trk.chk.on .box { background: var(--grad); border-color: transparent; }

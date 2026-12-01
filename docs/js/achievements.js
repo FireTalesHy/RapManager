@@ -18,7 +18,7 @@
      projects     nombre de sorties (12 mois glissants pour un artiste précis,
                   depuis le début pour "any" ; "fictif" = un même talent fictif)
                   { type:"projects", artist:"laylow", kind:"album", count:2 }
-                  kind : "album", "ep", "single" ou "project" (EP + album)
+                  kind : "album", "ep", "single", "etb" (Empty the bin) ou "project" (EP + album)
      cert         une certification
                   { type:"cert", level:"or"|"platine"|"diamant", kind:"single"|"project"|"any", artist?:"id" }
      sign         signer un artiste précis      { type:"sign", artist:"ninho" }
@@ -37,6 +37,8 @@ window.ACHIEVEMENTS = [
   // ---------- Premiers pas ----------
   { id: "first_single", icon: "🎵", title: "Premier son", desc: "Sortir ton premier single.", reward: 5000,
     when: { type: "projects", artist: "any", kind: "single", count: 1 } },
+  { id: "etb1", icon: "🗑️", title: "Fonds de tiroir", desc: "Sortir un Empty the bin.", reward: 10000,
+    when: { type: "projects", artist: "any", kind: "etb", count: 1 } },
   { id: "first_album", icon: "💿", title: "L'album de la maturité", desc: "Sortir un premier album.", reward: 20000,
     when: { type: "projects", artist: "any", kind: "album", count: 1 } },
   { id: "crew", icon: "👥", title: "Le crew", desc: "Avoir 5 artistes signés en même temps.", reward: 50000,
