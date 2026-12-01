@@ -245,11 +245,11 @@ input.text:focus { border-color: var(--accent); }
 .opt:disabled { opacity: .35; }
 
 /* ---------- Toast ---------- */
-#toast-root { position: fixed; top: calc(var(--safe-t) + 10px); left: 50%; transform: translateX(-50%); width: min(500px, calc(100% - 24px)); z-index: 90; display: grid; gap: 8px; pointer-events: none; }
+#toast-root { position: fixed; bottom: calc(134px + var(--safe-b)); left: 50%; transform: translateX(-50%); width: min(500px, calc(100% - 24px)); z-index: 90; display: grid; gap: 8px; pointer-events: none; }
 .toast { background: rgba(26,26,36,.92); backdrop-filter: blur(14px); border: 1px solid var(--line2); border-radius: 14px; padding: 11px 14px; font-size: 13.5px; display: flex; gap: 10px; align-items: center; animation: tin .3s ease; box-shadow: 0 10px 30px -10px #000; }
 .toast.out { animation: tout .3s ease forwards; }
-@keyframes tin { from { transform: translateY(-12px); opacity: 0; } }
-@keyframes tout { to { transform: translateY(-12px); opacity: 0; } }
+@keyframes tin { from { transform: translateY(12px); opacity: 0; } }
+@keyframes tout { to { transform: translateY(12px); opacity: 0; } }
 
 /* ---------- Start screen ---------- */
 .start { min-height: 100dvh; display: flex; flex-direction: column; justify-content: flex-end; padding: 24px 20px calc(28px + var(--safe-b)); position: relative; overflow: hidden; }
@@ -266,7 +266,7 @@ input.text:focus { border-color: var(--accent); }
 
 /* ---------- Tutorial ---------- */
 .tut-dim { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
-.tut-hole { position: fixed; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(4,4,8,.72); z-index: 80; pointer-events: none; transition: all .3s ease; outline: 2px solid #8b6cff; outline-offset: 3px; animation: pulse 1.6s infinite; }
+.tut-hole { position: fixed; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(4,4,8,.45); z-index: 80; pointer-events: none; transition: all .3s ease; outline: 2px solid #8b6cff; outline-offset: 3px; animation: pulse 1.6s infinite; }
 @keyframes pulse { 50% { outline-color: #ff4d8d; } }
 .tut-box { position: fixed; left: 12px; right: 12px; margin: 0 auto; max-width: 480px; z-index: 82; background: #fff; color: #0a0a0f; border-radius: 20px; padding: 16px; box-shadow: 0 20px 50px -10px #000; animation: fade .3s ease; }
 .tut-box.mid { top: 0; bottom: 0; height: fit-content; }

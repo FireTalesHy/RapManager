@@ -258,8 +258,18 @@ function certOf(rel) {
 let modalQueue = [];
 
 function nextWeek() {
-  if (sheetOpen()) return;
+  if (sheetOpen()) {
+    // une fenêtre est ouverte : on la ferme plutôt que de bloquer le bouton
+    const locked = $(".sheet-bg") && !$(".sheet .close");
+    if (!locked) { closeSheet(); return; }
+    return;
+  }
   nextWeek.running = true;
+  try { nextWeekInner(); }
+  catch (e) { console.error(e); toast("Erreur pendant la semaine : " + (e && e.message ? e.message : e), "⚠️"); }
+  finally { nextWeek.running = false; }
+}
+function nextWeekInner() {
   let income = 0, cost = 0;
   const L = S.label;
 
@@ -597,6 +607,14 @@ const ICONS = {
 };
 
 function render() {
+  try { renderInner(); }
+  catch (e) {
+    console.error(e);
+    toast("Petit bug d'affichage : " + (e && e.message ? e.message : e), "⚠️");
+    try { if (TAB !== "home") { TAB = "home"; renderInner(); } } catch (e2) {}
+  }
+}
+function renderInner() {
   const app = $("#app");
   if (!S) { renderStart(); return; }
   const prevScroll = $("main") ? $("main").scrollTop : 0;
@@ -1251,16 +1269,16 @@ function renderTut() {
   if (!S || S.tut.done || sheetOpen()) { root.innerHTML = ""; return; }
   const st = TUT[S.tut.step];
   if (!st) { S.tut.done = true; save(); root.innerHTML = ""; return; }
-  let hole = "", pos = "bottom:calc(140px + var(--safe-b))";
+  let hole = "", pos = "bottom:calc(140px + var(--safe-b))", goHint = "";
   if (st.target) {
     const el = $(`[data-tut="${st.target}"]`);
     if (!el) {
-      // l'élément n'est pas à l'écran : on renvoie au bon onglet
-      if (st.target === "act-studio" || st.target === "roster-card") TAB = "artists";
-      if (st.target === "new-release") TAB = "releases";
-      if (TAB !== $("#app").dataset.tab) { render(); return; }
+      // l'élément n'est pas à l'écran : on n'impose rien, on indique juste où aller
+      const where = { "act-studio": "Artistes", "roster-card": "Artistes", "new-release": "Sorties" }[st.target];
+      goHint = where ? `<p class="hint" style="margin-top:8px">➡️ Ouvre l'onglet <b>${where}</b> pour continuer.</p>` : "";
+      pos = "top:calc(var(--safe-t) + 16px)";
     } else {
-      if (st.target === "roster-card" || st.target === "new-release") el.scrollIntoView({ block: "center" });
+      if ((st.target === "roster-card" || st.target === "new-release") && !renderTut.scrolled) { renderTut.scrolled = S.tut.step; el.scrollIntoView({ block: "center" }); }
       const rc = el.getBoundingClientRect();
       hole = `<div class="tut-hole" style="left:${rc.left - 4}px;top:${rc.top - 4}px;width:${rc.width + 8}px;height:${rc.height + 8}px"></div>`;
       if (rc.top > innerHeight * 0.45) pos = `top:calc(var(--safe-t) + 16px)`;
@@ -1272,8 +1290,8 @@ function renderTut() {
   }
   root.innerHTML = `${hole}<div class="tut-box ${pos ? "" : "mid"}" style="${pos}">
     <div class="tut-mascot"><canvas class="px" id="tutface" width="16" height="16"></canvas><div>
-    <div class="step">Tutoriel · ${S.tut.step + 1}/${TUT.length}</div><h4>${st.title}</h4><p>${st.text()}</p></div></div>
-    <div class="acts"><button class="skip" data-act="tutskip">Passer le tutoriel</button>${st.btn ? `<button class="go" data-act="tutnext">${st.btn}</button>` : `<span class="hint">👆 À toi</span>`}</div></div>`;
+    <div class="step">Tutoriel · ${S.tut.step + 1}/${TUT.length}</div><h4>${st.title}</h4><p>${st.text()}</p>${goHint}</div></div>
+    <div class="acts"><button class="skip" data-act="tutskip">Passer le tutoriel</button>${st.btn ? `<button class="go" data-act="tutnext">${st.btn}</button>` : `<span class="flex" style="gap:10px"><span class="hint">👆 À toi</span><button class="skip" data-act="tutnext">Étape suivante ›</button></span>`}</div></div>`;
   const cv = $("#tutface");
   if (cv && S.roster[0]) { const a = A(S.roster[0].id); Pixel.drawPortrait(cv, Pixel.lookFor(a.name, a.look), "#ece8ff"); }
 }
@@ -1431,7 +1449,8 @@ document.addEventListener("click", e => {
   if (!act || !ACT[act]) return;
   e.preventDefault();
   if (["tab", "setact", "next", "settings", "start", "continue"].indexOf(act) < 0 && !act.startsWith("rel-")) SFX.play("tap-ui-tick");
-  ACT[act](el.dataset, el);
+  try { ACT[act](el.dataset, el); }
+  catch (err) { console.error(err); toast("Oups : " + (err && err.message ? err.message : err), "⚠️"); try { render(); } catch (e) {} }
 });
 
 document.addEventListener("input", e => {
