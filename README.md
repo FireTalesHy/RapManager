@@ -4,7 +4,7 @@ Jeu de gestion mobile (format vertical) : tu diriges un label de rap français.
 Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur promo, sors des singles, EP et albums… et emmène ton artiste jusqu'au **N°1 du classement live**.
 
 ## Jouer
-- **Web (GitHub Pages)** : Settings → Pages → *Deploy from a branch* → branche `main` (ou celle de ton choix), dossier **`/docs`**.
+- **Web (GitHub Pages)** : https://firetaleshy.github.io/RapManager/ (la racine redirige vers `docs/`, où se trouve le jeu).
 - **Android (APK)** : chaque push lance le workflow *Build APK Android* ; l'APK est publié dans la release **`apk-latest`** (onglet *Releases*) et en artefact du workflow.
 
 ## Contenu
