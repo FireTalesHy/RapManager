@@ -7,7 +7,7 @@ Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur image,
 - **Navigateur** : https://firetaleshy.github.io/RapManager/
 - **Android** : télécharge `RapManager.apk` dans la release [apk-latest](https://github.com/FireTalesHy/RapManager/releases/tag/apk-latest) (autorise l'installation depuis des sources inconnues).
 
-**Version actuelle : 1.9** — Interface plus claire. Les [releases](https://github.com/FireTalesHy/RapManager/releases) contiennent les notes de chaque version et l'APK correspondant.
+**Version actuelle : 1.10** — Scènes des grands moments. Les [releases](https://github.com/FireTalesHy/RapManager/releases) contiennent les notes de chaque version et l'APK correspondant.
 
 ## Le jeu
 - **Plus de 230 rappeurs FR et francophones**, des légendes à la nouvelle vague (hyperpop, rage, plugg), plus des jeunes talents fictifs à découvrir chaque saison.
@@ -24,6 +24,11 @@ Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur image,
 - **Un classement live** qui vit : buzz, chutes, révélations et palmarès de fin d'année.
 - **Des succès**, dont des succès rêves à débloquer avec des featurings improbables.
 - **Tutoriel, objectifs**, déblocage des stars avec la réputation, 3 emplacements de sauvegarde, export et import de partie.
+
+## Nouveautés de la v1.10
+- 🎬 11 scènes pixel art pour les grands moments : certifications, N°1, Victoires, festival, stade complet, salle vide, soir de sortie, fin d'année
+- ✨ Mise en scène soignée de chaque moment fort, écran de signature, médailles de succès
+- 🏠 Bande « En ce moment » sur l'accueil avec tes artistes en action
 
 ## Nouveautés de la v1.9
 - ✅ Accueil avec une liste « À faire cette semaine » cliquable

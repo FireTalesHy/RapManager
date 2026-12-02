@@ -508,3 +508,49 @@ body.sheet-open #toast-root { bottom: auto; top: calc(var(--safe-t) + 10px); }
 .rq button:disabled { opacity: .35; }
 .rosterc.compact .rq { display: none; }
 #app[data-tab="home"] .stats-strip { display: none; }
+
+/* ---------- grands moments (scènes spéciales) ---------- */
+.moment { --tc: #8b6cff; --tc2: #ff4d8d; text-align: center; margin: 2px 0 6px; }
+.moment.tone-gold { --tc: #ffc94d; --tc2: #ff8a3d; }
+.moment.tone-platine { --tc: #dfe6f2; --tc2: #8b9ab8; }
+.moment.tone-diamant { --tc: #8af3ff; --tc2: #4d9bff; }
+.moment.tone-pink { --tc: #ff4d8d; --tc2: #ff8a3d; }
+.moment.tone-red { --tc: #ff4d5e; --tc2: #8a1626; }
+.moment.tone-blue { --tc: #4d9bff; --tc2: #8b6cff; }
+.moment.tone-green { --tc: #2ee6a6; --tc2: #4d9bff; }
+.mscene { position: relative; border-radius: 20px; overflow: hidden; aspect-ratio: 4 / 3; background: #000;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 55%, transparent), 0 18px 50px -14px color-mix(in srgb, var(--tc) 60%, transparent);
+  animation: mpop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.mscene canvas { width: 100%; height: 100%; }
+.mscene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 62%, #000000b0); pointer-events: none; }
+.mshine { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, #ffffff30 48%, transparent 60%); transform: translateX(-120%); animation: mshine 2.8s 0.4s ease-in-out infinite; pointer-events: none; }
+.mbadge { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 2; white-space: nowrap;
+  font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 6px 12px; border-radius: 999px;
+  color: #0b0b10; background: linear-gradient(135deg, var(--tc), var(--tc2)); box-shadow: 0 6px 20px -6px var(--tc); }
+.mtitle { font-size: 26px; font-weight: 900; letter-spacing: -.04em; margin: 16px 0 4px; line-height: 1.1;
+  background: linear-gradient(135deg, #fff 30%, var(--tc)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: mrise .5s .15s both; }
+.msub { color: var(--muted); margin: 0 auto; max-width: 340px; font-size: 14px; animation: mrise .5s .25s both; }
+.msub b { color: var(--text); }
+@keyframes mpop { from { transform: scale(.86); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mrise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mshine { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(120%); } }
+.medal { width: 96px; height: 96px; margin: 4px auto 6px; border-radius: 50%; display: grid; place-items: center; font-size: 50px; position: relative;
+  background: radial-gradient(circle at 35% 30%, #ffe9a0, #ffc94d 45%, #b8861e); box-shadow: 0 0 0 4px #ffc94d33, 0 0 0 9px #ffc94d14, 0 16px 40px -10px #ffc94d;
+  animation: mpop .5s cubic-bezier(.2, 1.4, .4, 1) both, mfloat 3s 1s ease-in-out infinite; }
+.dreamreveal .medal { background: radial-gradient(circle at 35% 30%, #ffd0e6, #ff4d8d 50%, #8b6cff); box-shadow: 0 0 0 4px #ff4d8d33, 0 0 0 9px #8b6cff1a, 0 16px 40px -10px #ff4d8d; }
+@keyframes mfloat { 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .mscene, .mtitle, .msub, .medal, .mshine { animation: none; } }
+
+.liveroster { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 0 16px; scroll-snap-type: x mandatory; }
+.liveroster::-webkit-scrollbar { display: none; }
+.lr { flex: none; width: 148px; text-align: left; scroll-snap-align: start; }
+.liveroster .lr:only-child { width: 100%; }
+.lr .scene { border-radius: 14px; }
+.lr .scene .lbl { font-size: 9.5px; padding: 3px 6px; }
+.lr b { display: block; font-size: 13.5px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lr small { color: var(--muted); font-size: 11.5px; }
+.liveroster .lr:only-child { display: grid; grid-template-columns: 120px 1fr; column-gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; }
+.liveroster .lr:only-child .scene { grid-row: span 2; }
+.liveroster .lr:only-child b { margin-top: 0; align-self: end; font-size: 15px; }
+.liveroster .lr:only-child small { align-self: start; }

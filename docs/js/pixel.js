@@ -207,6 +207,13 @@
       px(c, x - 1, hy + 9, t, 2, 5); px(c, x - 1, hy + 14, sk, 2, 1);
       px(c, x + 11, hy + 9, t, 2, 3); px(c, x + 10, hy + 6, sk, 2, 3);
       px(c, x + 9, hy + 2, "#111", 3, 5); px(c, x + 10, hy + 3, frame % 6 < 3 ? "#7c5cff" : "#ff4d8d", 1, 3);
+    } else if (pose === "cheer" || pose === "victory") {
+      const w = pose === "cheer" && frame % 6 < 3 ? 1 : 0;
+      px(c, x - 1, hy + 3 + w, t, 2, 7 - w); px(c, x - 1, hy + 2 + w, sk, 2, 1);
+      px(c, x + 11, hy + 3 + w, t, 2, 7 - w); px(c, x + 11, hy + 2 + w, sk, 2, 1);
+    } else if (pose === "plaque") {
+      px(c, x - 1, hy + 9, t, 2, 4); px(c, x + 11, hy + 9, t, 2, 4);
+      px(c, x, hy + 12, sk, 2, 1); px(c, x + 10, hy + 12, sk, 2, 1);
     } else {
       px(c, x - 1, hy + 9, t, 2, 6); px(c, x - 1, hy + 15, sk, 2, 1);
       px(c, x + 11, hy + 9, t, 2, 6); px(c, x + 11, hy + 15, sk, 2, 1);
@@ -221,6 +228,73 @@
     px(c, x, y, col, s, 1);
     for (let i = 1; i < s - 1; i++) px(c, x + s - 1 - i, y + i, col, 1, 1);
     px(c, x, y + s - 1, col, s, 1);
+  }
+
+  // ---------- aides pour les scènes spéciales ----------
+  function bands(c, cols, y0 = 0, y1 = H) {
+    const h = (y1 - y0) / cols.length;
+    cols.forEach((col, i) => px(c, 0, Math.round(y0 + i * h), col, W, Math.ceil(h) + 1));
+  }
+  function spark(c, x, y, col, f, k = 0) {
+    const t = (f + k) % 8;
+    if (t < 2) px(c, x, y, col, 1, 1);
+    else if (t < 5) { px(c, x, y - 1, col, 1, 3); px(c, x - 1, y, col, 3, 1); }
+    else if (t < 6) px(c, x, y, "#ffffff", 1, 1);
+  }
+  function burst(c, cx, cy, t, col) {
+    if (t < 0) return;
+    if (t < 4) { px(c, cx, cy + (4 - t) * 3, "#ffe9a0", 1, 2); return; }
+    const r = (t - 4) * 1.6;
+    if (r > 9) return;
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2;
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r + (t - 4) * 0.15;
+      px(c, x, y, r > 6 ? col + "88" : col, 1, 1);
+    }
+    if (r < 3) px(c, cx - 1, cy - 1, "#fff", 3, 3);
+  }
+  function confettiPx(c, f, n = 18, cols = ["#ffc94d", "#ff4d8d", "#8b6cff", "#2ee6a6", "#4d9bff"]) {
+    for (let i = 0; i < n; i++) {
+      const x = (i * 23 + Math.sin((f + i * 3) * 0.3) * 3 + 64) % 64;
+      const y = (i * 17 + f * (1 + i % 3)) % 52 - 4;
+      px(c, x, y, cols[i % cols.length], (i + f) % 4 < 2 ? 2 : 1, 1);
+    }
+  }
+  function rays(c, cx, cy, f, col, n = 10) {
+    c.fillStyle = col;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + f * 0.04, b = a + Math.PI / n * 0.8;
+      c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60); c.lineTo(cx + Math.cos(b) * 60, cy + Math.sin(b) * 60); c.fill();
+    }
+  }
+  function skyline(c, f, base = 36, col = "#141028", lit = "#ffd36a") {
+    const bl = [[0, 14, 10], [9, 20, 8], [16, 10, 12], [27, 24, 7], [33, 16, 10], [42, 28, 6], [47, 12, 9], [55, 20, 9]];
+    bl.forEach(([x, h, w], i) => {
+      px(c, x, base - h, col, w, h);
+      for (let k = 0; k < h / 4 - 1; k++) for (let j = 0; j < w / 3 - 1; j++) if ((i * 7 + k * 3 + j + Math.floor(f / 16)) % 4 === 0) px(c, x + 1 + j * 3, base - h + 2 + k * 4, lit + "aa", 1, 1);
+    });
+  }
+  const TIER = {
+    gold: { a: "#3a2a08", b: "#5a420e", ray: "#ffc94d22", disc: "#ffc94d", hi: "#fff1b8" },
+    platine: { a: "#1c2230", b: "#2c3648", ray: "#cfe0ff22", disc: "#dfe6f2", hi: "#ffffff" },
+    diamant: { a: "#0a2030", b: "#0e3248", ray: "#7ef0ff26", disc: "#8af3ff", hi: "#ffffff" },
+  };
+  function certScene(c, L, f, tier) {
+    const T = TIER[tier];
+    bands(c, [T.a, T.b, T.a]);
+    rays(c, 32, 18, f, T.ray, 12);
+    px(c, 0, 38, "#0b0a10", W, 10); px(c, 0, 38, T.disc + "55", W, 1);
+    const x = 25, y = 12, bob = f % 8 < 4 ? 0 : 1;
+    drawRapper(c, x, y, L, "plaque", f);
+    // cadre + disque
+    const fx = x, fy = y + bob + 10;
+    px(c, fx - 1, fy - 1, "#1a1410", 16, 14); px(c, fx, fy, "#0d0d12", 14, 12);
+    px(c, fx + 3, fy + 1, T.disc, 8, 10); px(c, fx + 2, fy + 2, T.disc, 10, 8);
+    px(c, fx + 4, fy + 2, T.hi, 2, 1);
+    px(c, fx + 6, fy + 5, "#0d0d12", 2, 2);
+    px(c, fx + 1, fy + 10, T.disc + "88", 3, 1);
+    if (tier === "diamant") { px(c, fx - 1, fy - 1, "#5adcf0", 16, 1); px(c, fx - 1, fy + 12, "#5adcf0", 16, 1); }
+    for (let i = 0; i < 9; i++) spark(c, (i * 19 + 5) % 62 + 1, (i * 11 + 3) % 30 + 2, i % 2 ? T.hi : T.disc, f, i * 3);
   }
 
   // ---------- Scènes ----------
@@ -431,8 +505,123 @@
       drawRapper(c, 22, 12, sad, "idle", 0);
       px(c, 25, 16, sad.skin[1], 6, 1);
     },
+    // ---------- scènes spéciales (grands moments) ----------
+    gold(c, L, f) { certScene(c, L, f, "gold"); },
+    platine(c, L, f) { certScene(c, L, f, "platine"); },
+    diamant(c, L, f) { certScene(c, L, f, "diamant"); },
+    crown(c, L, f) {
+      bands(c, ["#0a0818", "#120c26", "#1c1238", "#2a1648"], 0, 36);
+      for (let i = 0; i < 12; i++) if ((i * 5 + f) % 9 < 6) px(c, (i * 13 + 3) % 64, (i * 7) % 16 + 1, "#ffffffaa", 1, 1);
+      skyline(c, f, 38, "#0e0a1c");
+      c.fillStyle = "#ffe9a01c"; c.beginPath(); c.moveTo(28, 0); c.lineTo(18, 34); c.lineTo(46, 34); c.lineTo(36, 0); c.fill();
+      px(c, 0, 38, "#0a0812", W, 10);
+      // podium
+      px(c, 20, 34, "#ffc94d", 24, 14); px(c, 20, 34, "#fff1b8", 24, 1); px(c, 20, 35, "#d9a530", 1, 13); px(c, 43, 35, "#b8861e", 1, 13);
+      px(c, 30, 37, "#7a5410", 3, 8); px(c, 29, 38, "#7a5410", 1, 1); px(c, 28, 44, "#7a5410", 7, 1);
+      px(c, 6, 40, "#c0c0c8", 13, 8); px(c, 45, 42, "#b06a3a", 13, 6);
+      drawRapper(c, 26, 9, L, "cheer", f);
+      // couronne
+      const cy = 2 + (f % 8 < 4 ? 0 : 1);
+      px(c, 29, cy + 3, "#ffc94d", 8, 3); px(c, 29, cy, "#ffc94d", 1, 3); px(c, 32, cy - 1, "#ffc94d", 2, 4); px(c, 36, cy, "#ffc94d", 1, 3);
+      px(c, 32, cy + 4, "#ff4d5e", 2, 1); px(c, 29, cy + 5, "#d9a530", 8, 1);
+      spark(c, 27, cy + 1, "#fff1b8", f, 0); spark(c, 39, cy + 2, "#fff1b8", f, 4);
+      confettiPx(c, f, 14);
+    },
+    trophy(c, L, f) {
+      px(c, 0, 0, "#1a0610", W, H);
+      rays(c, 32, 10, f, "#ffc94d14", 10);
+      // rideaux
+      for (let i = 0; i < 4; i++) { px(c, i * 3, 0, i % 2 ? "#8a1626" : "#a81e32", 3, 40); px(c, 52 + i * 3, 0, i % 2 ? "#8a1626" : "#a81e32", 3, 40); }
+      px(c, 0, 0, "#c22a40", W, 3); for (let i = 0; i < 16; i++) px(c, i * 4 + 1, 3, "#c22a40", 2, 2);
+      // scène
+      px(c, 0, 38, "#2a1410", W, 10); px(c, 0, 38, "#ffc94d66", W, 1);
+      for (let i = 0; i < 6; i++) px(c, 6 + i * 10, 42, f % 4 === i % 4 ? "#ffe9a0" : "#5a3a20", 3, 2);
+      const x = 25, y = 13;
+      drawRapper(c, x, y, L, "victory", f);
+      // trophée au-dessus de la tête
+      const ty = y - 9 + (f % 8 < 4 ? 0 : 1);
+      px(c, x + 3, ty, "#ffc94d", 8, 2); px(c, x + 4, ty + 2, "#ffc94d", 6, 3); px(c, x + 5, ty + 5, "#d9a530", 4, 1);
+      px(c, x + 6, ty + 6, "#d9a530", 2, 2); px(c, x + 4, ty + 8, "#b8861e", 6, 2);
+      px(c, x + 1, ty + 1, "#ffc94d", 2, 2); px(c, x + 11, ty + 1, "#ffc94d", 2, 2);
+      px(c, x + 5, ty, "#fff1b8", 2, 1);
+      spark(c, x + 1, ty - 2, "#fff", f, 1); spark(c, x + 13, ty + 3, "#fff1b8", f, 5);
+      confettiPx(c, f, 16, ["#ffc94d", "#fff1b8", "#ff4d8d"]);
+    },
+    festival(c, L, f) {
+      bands(c, ["#2a1048", "#5a1a5a", "#a8325a", "#e8603a", "#ffb04a"], 0, 30);
+      px(c, 26, 22, "#ffe08a", 12, 8); px(c, 28, 20, "#ffe08a", 8, 2);
+      burst(c, 10, 9, (f % 22) - 2, "#ff4d8d"); burst(c, 52, 7, ((f + 9) % 22) - 2, "#2ee6a6"); burst(c, 33, 4, ((f + 15) % 26) - 2, "#ffc94d");
+      // structure de scène
+      px(c, 12, 12, "#1a1424", 40, 2); px(c, 12, 12, "#1a1424", 2, 22); px(c, 50, 12, "#1a1424", 2, 22);
+      px(c, 16, 14, "#0c0a14", 32, 6);
+      for (let i = 0; i < 15; i++) px(c, 17 + i * 2, 15 + ((f + i) % 4), i % 2 ? "#ff4d8d" : "#8b6cff", 1, 1);
+      px(c, 12, 32, "#151020", 40, 3);
+      drawRapper(c, 26, 8, L, "hype", f);
+      // foule
+      px(c, 0, 35, "#0c0814", W, 13);
+      for (let i = 0; i < 21; i++) {
+        const j = (f + i * 2) % 6 < 3 ? 0 : 1, cx = i * 3 + (i % 2);
+        px(c, cx, 37 + (i % 3) - j, "#1e1630", 3, 11);
+        if ((i + f) % 5 === 0) px(c, cx + 1, 33 + (i % 3) - j, "#1e1630", 1, 4);
+        if (i % 5 === 2 && f % 4 < 2) px(c, cx + 2, 34 - j, "#fff", 1, 1);
+      }
+    },
+    stadium(c, L, f) {
+      px(c, 0, 0, "#06060e", W, H);
+      // tribunes avec lumières de téléphones
+      for (let r = 0; r < 4; r++) {
+        px(c, 0, 4 + r * 6, r % 2 ? "#0e0c1c" : "#120f24", W, 6);
+        for (let i = 0; i < 20; i++) if ((i * 7 + r * 5 + f) % 6 < 3) px(c, (i * 13 + r * 4) % 64, 6 + r * 6 + (i % 3), "#fff6c8", 1, 1);
+      }
+      c.fillStyle = "#8b6cff26"; c.beginPath(); c.moveTo(4, 0); c.lineTo(26, 34); c.lineTo(32, 34); c.fill();
+      c.fillStyle = "#ff4d8d26"; c.beginPath(); c.moveTo(60, 0); c.lineTo(38, 34); c.lineTo(32, 34); c.fill();
+      px(c, 6, 32, "#1d1830", 52, 4); px(c, 6, 32, "#8b6cff", 52, 1);
+      // flammes pyro
+      for (const fx of [9, 52]) { const h = 3 + (f % 3) * 2; px(c, fx, 32 - h, "#ff8a3d", 3, h); px(c, fx + 1, 32 - h - 2, "#ffe14d", 1, h); }
+      drawRapper(c, 26, 8, L, "hype", f);
+      px(c, 0, 36, "#0a0814", W, 12);
+      for (let i = 0; i < 16; i++) { const j = (f + i) % 4 < 2 ? 0 : 2; px(c, i * 4, 38 - j, "#1a1428", 3, 10); if (i % 3 === 0) px(c, i * 4 + 1, 35 - j, "#1a1428", 1, 3); }
+    },
+    empty(c, L, f) {
+      px(c, 0, 0, "#0c0c12", W, H);
+      c.fillStyle = "#ffffff0c"; c.beginPath(); c.moveTo(30, 0); c.lineTo(22, 32); c.lineTo(42, 32); c.lineTo(34, 0); c.fill();
+      px(c, 14, 30, "#1a1a24", 36, 3);
+      drawRapper(c, 26, 7, L, "idle", 0);
+      px(c, 0, 33, "#08080c", W, 15);
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { const x = 3 + i * 7, y = 36 + r * 4; px(c, x, y, "#2a1e2a", 5, 2); px(c, x, y + 2, "#1e161e", 1, 1); px(c, x + 4, y + 2, "#1e161e", 1, 1); }
+      // un seul spectateur
+      px(c, 45, 31, "#4a3a5a", 3, 3); px(c, 44, 34, "#3a2e4a", 5, 3);
+      // grillon
+      if (f % 10 < 2) { px(c, 8, 30, "#4a6a3a", 2, 1); px(c, 7, 28, "#ffffff88", 1, 1); px(c, 10, 27, "#ffffff66", 1, 1); }
+    },
+    release(c, L, f) {
+      px(c, 0, 0, "#0e0b1a", W, H);
+      // affiche géante de la sortie
+      px(c, 30, 3, "#000", 30, 30); px(c, 31, 4, L.top, 28, 28);
+      px(c, 31, 4, "#00000055", 28, 28);
+      for (let i = 0; i < 5; i++) px(c, 33 + i * 5, 6 + ((i * 7) % 5), "#ffffff22", 3, 3);
+      px(c, 40, 12, "#ffffff", 10, 10); px(c, 41, 13, L.top, 8, 8); px(c, 44, 16, "#000", 2, 2);
+      px(c, 34, 26, "#ffffff", 14, 2); px(c, 34, 29, "#ffffff88", 9, 1);
+      if (f % 6 < 3) { px(c, 52, 6, "#ff3b4f", 5, 3); px(c, 53, 7, "#fff", 3, 1); }
+      // horloge 00:00
+      px(c, 4, 4, "#1a1430", 20, 9);
+      const on = f % 8 < 5 ? "#ff4d8d" : "#5a1a3a";
+      [5, 9, 15, 19].forEach(x => { px(c, x, 6, on, 3, 1); px(c, x, 10, on, 3, 1); px(c, x, 6, on, 1, 5); px(c, x + 2, 6, on, 1, 5); });
+      px(c, 13, 7, on, 1, 1); px(c, 13, 9, on, 1, 1);
+      px(c, 0, 37, "#08060e", W, 11); px(c, 0, 37, "#2a2040", W, 1);
+      drawRapper(c, 10, 12, L, "phone", f);
+      // notifications qui pleuvent
+      for (let i = 0; i < 3; i++) { const t = (f * 1.2 + i * 9) % 26; const y = 34 - t; if (y > 14) { px(c, 2 + i * 9, y, "#ffffffdd", 7, 3); px(c, 3 + i * 9, y + 1, i % 2 ? "#2ee6a6" : "#ff4d8d", 1, 1); px(c, 5 + i * 9, y + 1, "#00000055", 3, 1); } }
+    },
+    nye(c, L, f) {
+      bands(c, ["#05040e", "#0a0820", "#120c30", "#1a1040"], 0, 34);
+      burst(c, 12, 10, (f % 20) - 2, "#ffc94d"); burst(c, 48, 8, ((f + 7) % 20) - 2, "#ff4d8d"); burst(c, 30, 5, ((f + 13) % 24) - 2, "#2ee6a6"); burst(c, 56, 16, ((f + 3) % 26) - 2, "#8b6cff");
+      skyline(c, f, 36, "#0c0a1a");
+      px(c, 0, 36, "#16122a", W, 12); px(c, 0, 36, "#3a2e5a", W, 1);
+      for (let i = 0; i < 8; i++) px(c, i * 8 + 2, 36, "#ffc94d", 1, 1);
+      drawRapper(c, 25, 12, L, "cheer", f);
+    },
   };
-
   function drawScene(canvas, kind, L, f, L2) {
     const c = canvas.getContext("2d");
     c.imageSmoothingEnabled = false;

@@ -1,5 +1,20 @@
 # Changelog — Rap Manager
 
+## v1.10 — Scènes des grands moments
+- **11 nouvelles scènes pixel art animées** pour les moments forts :
+  - disque d'or, de platine et de diamant : l'artiste brandit sa plaque sous des rayons de lumière ;
+  - N°1 : sur le podium, couronne au-dessus de la tête, sous les confettis ;
+  - Victoires du rap : trophée levé devant le rideau rouge ;
+  - festival : grande scène au coucher du soleil, feux d'artifice et foule ;
+  - salle complète : tribunes remplies d'écrans de téléphones et flammes pyrotechniques ;
+  - salle à moitié vide : rangées de sièges vides, un seul spectateur… et un grillon ;
+  - soir de sortie : l'affiche géante du projet, l'horloge à 00:00 et les notifications qui tombent ;
+  - bilan de fin d'année : feux d'artifice sur la ville.
+- **Nouvelle mise en scène** des grands moments (certifications, N°1, Victoires, festival, concerts, bilan de sortie, bilan annuel, score d'héritage, signature, fin de contrat, crise) : grande scène avec halo de couleur, reflet animé, badge et titre en dégradé.
+- **Écran de signature** quand un artiste rejoint ton label.
+- **Médailles** brillantes pour les succès et les succès rêves.
+- **Accueil** : nouvelle bande « En ce moment » avec la scène animée de chaque artiste.
+
 ## v1.9 — Interface plus claire
 - **Accueil repensé** : une liste « À faire cette semaine » qui montre ce qui demande ton attention (artiste épuisé ou démoralisé, sons prêts pour un EP ou un album, single à sortir pour relancer la hype, demandes d'artistes, contrats qui se terminent, sortie programmée, studio à améliorer). Touche une ligne pour y aller directement.
 - **Trésorerie en un coup d'œil** : le résultat de la semaine est affiché à côté du solde, et les indicateurs tiennent sur une grille compacte (rang, sorties en charts, certifs, sons en stock, Victoires, héritage).
