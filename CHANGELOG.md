@@ -1,5 +1,16 @@
 # Changelog — Rap Manager
 
+## v1.7.1 — Grand rééquilibrage
+Testé sur des parties simulées de 8 ans dans chaque difficulté. Avant, on était N°1 avec 45 M€ dès la 2ᵉ année ; maintenant, il faut 5 à 8 ans selon la difficulté.
+- **Popularité** : le gain après une sortie compare les ventes à ce qui était attendu (hype, promo, clip compris). Fini les +10 de popularité par single. Rester au sommet est plus dur.
+- **Réputation** : monte plus lentement (signatures, certifications, concerts). Les stars ne se débloquent plus dès la première année.
+- **Concerts** : demande plus réaliste, lassitude du public si l'artiste joue trop souvent, 4 semaines de repos entre deux concerts, recette du label réduite.
+- **Médias** : effets réduits, et le même média n'est réutilisable que toutes les 8 semaines.
+- **Économie** : ventes de base plus réalistes, bonus moins cumulables, promo dont le coût dépend de la popularité de l'artiste, nouvelle dépense « Équipe & management » qui grossit avec tes stars.
+- **Direction artistique** : le thème et l'intro ne sont plus choisis d'office ; la cohérence et la note de la presse sont plus exigeantes.
+- **Renouvellement sans avance** : prolonge un contrat contre +8 % de royalties, accepté selon la fidélité et le moral.
+- **Début de partie** plus viable (frais fixes réduits, petits concerts un peu plus rentables) ; modes Hardcore et Légende de la rue ajustés.
+
 ## v1.7 — Labels rivaux, direction artistique et tournées
 - **Nouveau menu principal** : continuer, nouvelle partie, charger, importer, nouveautés, avec une scène animée en fond.
 - **3 emplacements de sauvegarde**, **export** (fichier + code à copier) et **import** de partie.

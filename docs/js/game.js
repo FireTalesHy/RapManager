@@ -27,7 +27,7 @@ function fmtN(n) {
   if (n >= 1e3) return (n / 1e3).toFixed(1).replace(".", ",") + " k";
   return Math.round(n) + "";
 }
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 const OLD_SAVE_KEY = "rapmanager:save:v1";
 const SLOTS = [1, 2, 3];
 const slotKey = n => "rapmanager:slot:" + n;
@@ -42,8 +42,8 @@ try {
 const DIFFS = {
   easy: { n: "Indé friendly", d: "400 k€ · revenus +20 %, dépenses −20 %", cash: 400000, inc: 1.2, exp: 0.8 },
   normal: { n: "Normal", d: "150 k€ · économie standard", cash: 150000, inc: 1, exp: 1 },
-  hard: { n: "Hardcore", d: "50 k€ · revenus −20 %, dépenses +35 %", cash: 50000, inc: 0.8, exp: 1.35 },
-  legend: { n: "Légende de la rue", d: "20 k€ · revenus −30 %, dépenses +60 %", cash: 20000, inc: 0.7, exp: 1.6 }
+  hard: { n: "Hardcore", d: "60 k€ · revenus −15 %, dépenses +25 %", cash: 60000, inc: 0.85, exp: 1.25 },
+  legend: { n: "Légende de la rue", d: "30 k€ · revenus −25 %, dépenses +45 %", cash: 30000, inc: 0.75, exp: 1.45 }
 };
 const DIFF = () => DIFFS[S && S.diff] || DIFFS.normal;
 const START_YEAR = 2027;
@@ -57,18 +57,19 @@ const ACTS = {
   promo: { n: "Promo", e: "📱", lbl: "En promo" },
   libre: { n: "Libre", e: "🧢", lbl: "Quartier libre" }
 };
+const promoCost = (i, id) => Math.round(PROMOS[i].c * (0.5 + W(id).pop / 70) / 500) * 500;
 const PROMOS = [
   { n: "Aucune", c: 0, m: 1, h: 0 },
-  { n: "Réseaux", c: 4000, m: 1.15, h: 8 },
-  { n: "Clip", c: 20000, m: 1.35, h: 15 },
-  { n: "Campagne", c: 75000, m: 1.6, h: 24 },
-  { n: "Massive", c: 220000, m: 1.9, h: 35 }
+  { n: "Réseaux", c: 4000, m: 1.1, h: 8 },
+  { n: "Clip", c: 20000, m: 1.25, h: 15 },
+  { n: "Campagne", c: 75000, m: 1.4, h: 24 },
+  { n: "Massive", c: 220000, m: 1.6, h: 35 }
 ];
 const TYPES = {
-  single: { n: "Single", min: 1, max: 2, w: 3 },
-  etb: { n: "Empty the bin", min: 2, max: 15, w: 1.6 },
-  ep: { n: "EP", min: 4, max: 8, w: 4 },
-  album: { n: "Album", min: 10, max: 18, w: 6 }
+  single: { n: "Single", min: 1, max: 2, w: 1.6 },
+  etb: { n: "Empty the bin", min: 2, max: 15, w: 0.8 },
+  ep: { n: "EP", min: 4, max: 8, w: 2.6 },
+  album: { n: "Album", min: 10, max: 18, w: 4.2 }
 };
 // Améliorations d'artiste (5 niveaux chacune, une par semaine et par artiste)
 const UPGRADES = [
@@ -158,7 +159,7 @@ const GIFTS = [
 ];
 
 const STUDIO = [
-  { n: "Home studio", fee: 1200, q: 0, cost: 0 },
+  { n: "Home studio", fee: 600, q: 0, cost: 0 },
   { n: "Studio Pro", fee: 3500, q: 6, cost: 120000 },
   { n: "Studio Légende", fee: 8000, q: 12, cost: 500000 }
 ];
@@ -412,7 +413,7 @@ function signArtist(id, off, free) {
   if (from && !free) news("🔁", `${A(id).name} quitte ${from.name} pour rejoindre ${S.label.name}.`);
   S.everSigned = S.everSigned || []; if (!S.everSigned.includes(id)) S.everSigned.push(id);
   w.owner = "me";
-  if (!free) { S.label.cash -= off.advance; S.label.rep = clamp(S.label.rep + w.pop / 30, 0, 100); }
+  if (!free) { S.label.cash -= off.advance; S.label.rep = clamp(S.label.rep + w.pop / 70, 0, 100); }
   S.roster.push({
     id, energy: 90, morale: 75, act: "studio", tracks: [], auto: false,
     lim: { minEnergy: 25, maxYear: maxProj(id), stock: 12 },
@@ -430,8 +431,8 @@ function trackQuality(r) {
   return clamp(base * (0.78 + 0.3 * r.morale / 100) + STUDIO[S.label.studio].q + upLvl(r, "team") * 3 + rnd(-12, 12) - (r.energy < 25 ? 8 : 0), 8, 100);
 }
 
-function projBase(pop) { return 90000 * Math.pow(pop / 100, 3.2) + 120; }
-function singleBase(pop) { return 5500000 * Math.pow(pop / 100, 2.4) + 4000; }
+function projBase(pop) { return 70000 * Math.pow(pop / 100, 3.2) + 600; }
+function singleBase(pop) { return 5500000 * Math.pow(pop / 100, 2.4) + 25000; }
 const qMult = q => 0.45 + Math.pow(q / 100, 1.5) * 1.1;
 
 function createRelease({ owner, aid, type, q, promo = 0, feat = null, title, extra = 1, hypeBonus = 0 }) {
@@ -451,7 +452,9 @@ function createRelease({ owner, aid, type, q, promo = 0, feat = null, title, ext
   const rel = { id: Math.random().toString(36).slice(2, 9), owner, aid, type, q: Math.round(q), title: title || (type === "single" ? trackTitle() : newTitle()), week: S.week, cur: first, total: 0, age: 0, cert: 0, feat, promo, alive: true, unit, perf: +perf.toFixed(2), peak: 99 };
   rel.hypeAt = Math.round(w.hype); rel.fatigued = fatigue < 1;
   // popularité + hype
-  const gain = TYPES[type].w * (0.6 + clamp(perf - 0.7, -0.6, 2.5) * 1.6) * Math.pow(Math.max(0, 1 - w.pop / 106), 1.6) + (w.pop < 40 ? (40 - w.pop) * 0.045 * TYPES[type].w / 3 : 0);
+  const expected = baseline * hM * p.m * extra;
+  const perfX = first / Math.max(1, expected);
+  const gain = TYPES[type].w * (0.45 + clamp(Math.log2(Math.max(0.05, perf * 0.6 + perfX * 0.4)), -1, 1.3) * 0.7) * Math.pow(Math.max(0, 1 - w.pop / 105), 2) + (w.pop < 35 ? (35 - w.pop) * 0.03 * TYPES[type].w / 3 : 0);
   w.pop = clamp(w.pop + gain, 1, 100);
   w.hype = clamp(w.hype + 22 + p.h + hypeBonus, 0, 100);
   if (sLike) w.lastSingle = S.week; else w.lastRel = S.week;
@@ -520,7 +523,7 @@ function nextWeekInner() {
       case "concert": {
         if (!hasOut(r)) { r.act = "promo"; }
         else {
-          const gross = 2500 + 260000 * Math.pow(w.pop / 100, 2.6) * (0.7 + w.hype * 0.006);
+          const gross = 4500 + 260000 * Math.pow(w.pop / 100, 2.6) * (0.7 + w.hype * 0.006);
           income += gross * 0.35;
           w.hype = clamp(w.hype + 4, 0, 100);
           w.pop = clamp(w.pop + 0.18 * Math.max(0, 1 - w.pop / 110), 0, 100);
@@ -547,11 +550,13 @@ function nextWeekInner() {
     if (r.lowMoraleWk >= 6) { r.lowMoraleWk = 0; modalQueue.push({ type: "quit", id: r.id }); }
     // inactivité
     if (S.week - w.lastRel > 30) w.pop = Math.max(1, w.pop - 0.05);
-    if (w.pop > 75) w.pop -= (w.pop - 75) * 0.0035; // la concurrence au sommet
+    if (w.pop > 70) w.pop -= (w.pop - 70) * 0.01; // la concurrence au sommet
     // contrat
     if (S.week + 1 >= r.contract.end && !r.renewAsked) { r.renewAsked = true; modalQueue.push({ type: "renew", id: r.id }); }
   });
-  cost += 1000 + 400 * S.roster.length;
+  const staff = S.roster.reduce((t, r) => t + Math.pow(W(r.id).pop, 3) * 0.025, 0);
+  S.staffCost = staff;
+  cost += 400 + 300 * S.roster.length + staff;
 
   // --- monde (PNJ)
   const yrs = S.week / 52;
@@ -611,7 +616,7 @@ function nextWeekInner() {
     if (rel.owner === "me") {
       const r = rosterOf(rel.aid);
       const roy = r ? r.contract.royalty : 20;
-      const gross = rel.unit === "streams" ? rel.cur * 0.0032 : rel.cur * 6.5;
+      const gross = rel.unit === "streams" ? rel.cur * 0.0026 : rel.cur * 3.8;
       income += gross * (1 - roy / 100);
       S.stats.totalSales += eq;
       const c = certOf(rel);
@@ -619,8 +624,8 @@ function nextWeekInner() {
         rel.cert = c.lvl; S.stats.certs++;
         certEvents.push({ rel, c });
         const bonus = c.cls === "dia" ? 3 : c.cls === "pla" ? 1.2 : 0.6;
-        L.rep = clamp(L.rep + bonus * Math.max(0.2, 1 - L.rep / 110), 0, 100);
-        w.pop = clamp(w.pop + bonus * 0.6 * Math.max(0, 1 - w.pop / 105), 0, 100);
+        if (rel.unit === "eq" || c.cls === "dia") L.rep = clamp(L.rep + bonus * 0.35 * Math.max(0.15, 1 - L.rep / 100), 0, 100);
+        w.pop = clamp(w.pop + bonus * 0.15 * Math.max(0, 1 - w.pop / 105), 0, 100);
         if (r) r.morale = clamp(r.morale + 12, 0, 100);
       }
       if (!S.yearBest || eq > 0 && rel.total > (S.yearBest.total || 0) && START_YEAR + Math.floor(rel.week / 52) === curYear()) {
@@ -640,7 +645,7 @@ function nextWeekInner() {
   const weekProjects = all.filter(r => r.alive && r.unit === "eq").sort((a, b) => b.cur - a.cur);
   weekProjects.forEach((r, i) => { if (i + 1 < r.peak) r.peak = i + 1; });
   if (weekProjects[0] && weekProjects[0].owner === "me" && weekProjects[0].age === 1) {
-    L.rep = clamp(L.rep + 1.5, 0, 100);
+    L.rep = clamp(L.rep + 0.6, 0, 100);
     news("🥇", `« ${weekProjects[0].title} » de ${A(weekProjects[0].aid).name} est n°1 des ventes cette semaine !`);
     SFX.play("achievement");
   }
@@ -648,7 +653,7 @@ function nextWeekInner() {
   // --- réputation : tire vers la popularité moyenne du roster
   if (S.roster.length) {
     const top = Math.max(...S.roster.map(r => W(r.id).pop));
-    if (top * 0.75 > L.rep) L.rep = clamp(L.rep + 0.15, 0, 100);
+    if (top * 0.6 > L.rep) L.rep = clamp(L.rep + 0.06, 0, 100);
   }
 
   // --- fin de semaine
@@ -1063,7 +1068,7 @@ function scrHome() {
     ${sparkline(S.cashHist)}
     <div class="row">
       <div><small>Revenus sem.</small><b class="num up">+${fmtE(S.lastIncome)}</b></div>
-      <div><small>Dépenses sem.</small><b class="num down">−${fmtE(S.lastCost)}</b></div>
+      <div><small>Dépenses sem.</small><b class="num down">−${fmtE(S.lastCost)}</b>${S.staffCost > 500 ? `<small style="font-size:10.5px">dont équipe ${fmtE(S.staffCost * DIFF().exp)}</small>` : ""}</div>
       <div><small>Ventes totales</small><b class="num">${fmtN(S.stats.totalSales)}</b></div>
     </div>
   </div>
@@ -1476,7 +1481,7 @@ function renewHtml(id) {
     <p class="muted">Son contrat arrive à échéance. Il demande ${fmtE(adv)} et ${roy}% de royalties pour prolonger de 2 ans.</p>
     ${ro ? `<div class="card rivalcard" style="--lc:${labelOf(ro.lab).col}"><b>⚔️ ${esc(labelOf(ro.lab).name)} lui propose ${fmtE(ro.adv)}</b><p class="muted" style="font-size:12.5px;margin:4px 0 0">Si tu ne prolonges pas, il part chez eux.</p></div>` : ""}
     <p class="muted" style="font-size:12.5px">Fidélité : ${Math.round(loyal)}/100${loyal >= 70 ? " — il te fait un prix d'ami." : loyal <= 30 ? " — il n'est pas attaché au label." : ""}</p>
-    <div style="display:grid;gap:8px;margin-top:16px"><button class="btn pri block" data-act="renew" data-id="${id}" data-adv="${adv}" data-roy="${roy}" ${S.label.cash < adv ? "disabled" : ""}>Prolonger (${fmtE(adv)})</button><button class="btn danger block" data-act="letgo" data-id="${id}">Le laisser partir</button></div>`;
+    <div style="display:grid;gap:8px;margin-top:16px"><button class="btn pri block" data-act="renew" data-id="${id}" data-adv="${adv}" data-roy="${roy}" ${S.label.cash < adv ? "disabled" : ""}>Prolonger (${fmtE(adv)})</button><button class="btn block" data-act="renewroy" data-id="${id}" data-roy="${Math.min(60, roy + 8)}">Sans avance : ${Math.min(60, roy + 8)} % de royalties (${Math.round(clamp((loyal - 20) / 60 + (r.morale - 40) / 120, 0.05, 0.95) * 100)} % de chances)</button><button class="btn danger block" data-act="letgo" data-id="${id}">Le laisser partir</button></div>`;
 }
 
 // ---------- nouvelle sortie
@@ -1489,20 +1494,21 @@ function projectCalc(R) {
   if (!n) return { used, n, q: 0, coh: 0, lines: [], mult: 1, press: 0, nSingles: 0 };
   let q = used.reduce((t, x) => t + x.q, 0) / n;
   const sd = Math.sqrt(used.reduce((t, x) => t + (x.q - q) ** 2, 0) / n);
-  const th = THEMES.find(t => t.k === R.theme) || THEMES[0];
+  const th = THEMES.find(t => t.k === R.theme) || { n: "—", styles: [] };
   const lead = used.find(t => t.id === R.lead) || used.slice().sort((x, y) => y.q - x.q)[0];
   const intro = used.find(t => t.id === R.intro);
   const lines = []; let coh = 0;
-  if (th.styles.includes(a.style)) { coh += 30; lines.push([1, `Thème ${th.n} : colle à son style (${a.style})`]); } else { coh += 8; lines.push([0, `Thème ${th.n} : pas son registre (${a.style})`]); }
-  const reg = Math.max(0, 25 - sd * 1.5); coh += reg; lines.push([reg >= 15 ? 1 : 0, reg >= 15 ? "Niveau régulier d'un son à l'autre" : "Sons inégaux (des titres faibles)"]);
+  if (!R.theme) lines.push([0, "Aucune direction artistique choisie"]);
+  else if (th.styles.includes(a.style)) { coh += 25; lines.push([1, `Thème ${th.n} : colle à son style (${a.style})`]); } else { coh += 6; lines.push([0, `Thème ${th.n} : pas son registre (${a.style})`]); }
+  const reg = Math.max(0, 20 - sd * 1.6); coh += reg; lines.push([reg >= 15 ? 1 : 0, reg >= 15 ? "Niveau régulier d'un son à l'autre" : "Sons inégaux (des titres faibles)"]);
   const ideal = R.type === "album" ? n >= 12 && n <= 16 : n >= 5 && n <= 7;
-  coh += ideal ? 20 : 8; lines.push([ideal ? 1 : 0, ideal ? "Bonne longueur" : R.type === "album" ? "Longueur idéale : 12 à 16 titres" : "Longueur idéale : 5 à 7 titres"]);
-  if (lead) { const lb = lead.q >= 75 ? 15 : lead.q >= 60 ? 8 : 2; coh += lb + (lead.single ? 5 : 0) + (lead.sclip ? 5 : 0); lines.push([lb >= 8 ? 1 : 0, `Single phare « ${tTitle(lead)} » (Q${lead.q})${lead.single ? ", déjà sorti" : ""}${lead.sclip ? ", clip spécial" : ""}`]); }
+  coh += ideal ? 15 : 5; lines.push([ideal ? 1 : 0, ideal ? "Bonne longueur" : R.type === "album" ? "Longueur idéale : 12 à 16 titres" : "Longueur idéale : 5 à 7 titres"]);
+  if (lead) { const lb = lead.q >= 78 ? 15 : lead.q >= 62 ? 8 : 2; coh += lb + (lead.single ? 5 : 0) + (lead.sclip ? 5 : 0); lines.push([lb >= 8 ? 1 : 0, `Single phare « ${tTitle(lead)} » (Q${lead.q})${lead.single ? ", déjà sorti" : ""}${lead.sclip ? ", clip spécial" : ""}`]); }
   if (intro) { const ib = intro.q >= 65 ? 10 : 3; coh += ib; lines.push([ib >= 10 ? 1 : 0, ib >= 10 ? `Intro marquante (« ${tTitle(intro)} »)` : "Intro un peu faible"]); }
   else lines.push([0, "Pas d'intro choisie"]);
   coh = Math.round(clamp(coh, 0, 100));
-  const mult = 0.85 + coh / 100 * 0.35;
-  const press = clamp(q / 10 * 0.55 + coh / 100 * 3.5 + 0.6, 1, 10);
+  const mult = 0.9 + coh / 100 * 0.22;
+  const press = clamp(q / 10 * 0.5 + coh / 100 * 3 + (W(R.aid).plume - 60) / 40 + 0.3, 1, 10);
   const nSingles = Math.min(4, used.filter(t => t.single).length);
   return { used, n, q, coh, lines, mult, press, nSingles, lead, intro, th };
 }
@@ -1513,7 +1519,7 @@ function relDefaults(R) {
   R.sel = sorted.slice(0, want).map(t => t.id);
   R.lead = R.sel[0] || "";
   R.intro = "";
-  R.theme = R.theme || defTheme(a.style);
+  R.theme = R.theme || "";
 }
 function relHtml() {
   const R = REL;
@@ -1531,12 +1537,12 @@ function relHtml() {
   const overNat = S.settings.realistic && projThisYear(r) >= maxProj(R.aid);
   if (overNat) q -= 8;
   const enough = P.n >= T.min && P.n <= T.max;
-  const promo = PROMOS[R.promo];
+  const promo = PROMOS[R.promo], pcost = promoCost(R.promo, R.aid);
   let forecast = 0;
   if (enough) {
     let pop = w.pop; if (R.feat) pop = Math.min(100, pop + W(R.feat).pop * 0.18);
     const m = qMult(q) * (0.75 + w.hype / 100 * 0.6) * promo.m * ((S.week - w.lastRel) < 6 ? 0.75 : 1);
-    forecast = projBase(pop) * m * (R.type === "ep" ? 0.38 : 1) * (1 + P.nSingles * 0.08) * etbBoost(R.aid) * P.mult;
+    forecast = projBase(pop) * m * (R.type === "ep" ? 0.38 : 1) * (1 + P.nSingles * 0.05) * etbBoost(R.aid) * P.mult;
   }
   R.fc = forecast;
   const feats = S.roster.filter(x => x.id !== R.aid);
@@ -1553,9 +1559,9 @@ function relHtml() {
     ${selT.length ? `<h3 class="sec">Single phare</h3><div class="chips wrapchips">${selT.map(t => `<button class="chip ${R.lead === t.id ? "on" : ""}" data-act="rel-lead" data-v="${t.id}">${esc(tTitle(t))} · Q${t.q}</button>`).join("")}</div>
     <h3 class="sec">Intro</h3><div class="chips wrapchips"><button class="chip ${!R.intro ? "on" : ""}" data-act="rel-intro" data-v="">Pas d'intro</button>${selT.map(t => `<button class="chip ${R.intro === t.id ? "on" : ""}" data-act="rel-intro" data-v="${t.id}">${esc(tTitle(t))}</button>`).join("")}</div>` : ""}
     <h3 class="sec">Direction artistique</h3>
-    <div class="wrapchips">${THEMES.map(t => `<button class="chip ${R.theme === t.k ? "on" : ""}" data-act="rel-theme" data-v="${t.k}">${t.e} ${t.n}${t.styles.includes(a.style) ? " ✓" : ""}</button>`).join("")}</div>
+    <div class="wrapchips"><button class="chip ${!R.theme ? "on" : ""}" data-act="rel-theme" data-v="">Aucune</button>${THEMES.map(t => `<button class="chip ${R.theme === t.k ? "on" : ""}" data-act="rel-theme" data-v="${t.k}">${t.e} ${t.n}${t.styles.includes(a.style) ? " ✓" : ""}</button>`).join("")}</div>
     <h3 class="sec">Promo</h3>
-    <div class="opt-grid" style="grid-template-columns:repeat(5,1fr)">${PROMOS.map((p, i) => `<button class="opt ${R.promo === i ? "on" : ""}" data-act="rel-promo" data-v="${i}" style="padding:10px 2px" ${S.label.cash < p.c ? "disabled" : ""}><b style="font-size:12px">${p.n}</b><small>${p.c ? fmtE(p.c) : "0 €"}</small></button>`).join("")}</div>
+    <div class="opt-grid" style="grid-template-columns:repeat(5,1fr)">${PROMOS.map((p, i) => `<button class="opt ${R.promo === i ? "on" : ""}" data-act="rel-promo" data-v="${i}" style="padding:10px 2px" ${S.label.cash < promoCost(i, R.aid) ? "disabled" : ""}><b style="font-size:12px">${p.n}</b><small>${p.c ? fmtE(promoCost(i, R.aid)) : "0 €"}</small></button>`).join("")}</div>
     ${feats.length ? `<h3 class="sec">Featuring du label</h3><div class="chips"><button class="chip ${!R.feat ? "on" : ""}" data-act="rel-feat" data-v="">Aucun</button>${feats.map(x => `<button class="chip ${R.feat === x.id ? "on" : ""}" data-act="rel-feat" data-v="${x.id}">${esc(A(x.id).name)}</button>`).join("")}</div>` : ""}
     <h3 class="sec">Titre</h3>
     <div class="flex"><input class="text" value="${esc(R.title)}" maxlength="40" data-input="reltitle"><button class="iconbtn" style="height:48px;width:48px" data-act="rel-rnd">🎲</button></div>
@@ -1567,14 +1573,14 @@ function relHtml() {
       <div class="flex between"><span class="muted">Qualité moyenne</span><b class="num">${P.n ? Math.round(q) + "/100" : "—"}</b></div>
       <div class="flex between mt8"><span class="muted">Note presse estimée</span><b class="num">${P.n ? "~" + P.press.toFixed(1).replace(".", ",") + "/10" : "—"}</b></div>
       ${etbBoost(R.aid) > 1 ? `<div class="flex between mt8"><span class="muted">Boost Empty the bin</span><b class="num up">+${Math.round((etbBoost(R.aid) - 1) * 100)} % ventes</b></div>` : ""}
-      <div class="flex between mt8"><span class="muted">Singles déjà sortis inclus</span><b class="num">${P.nSingles ? P.nSingles + " (+" + P.nSingles * 8 + " % ventes)" : "aucun"}</b></div>
+      <div class="flex between mt8"><span class="muted">Singles déjà sortis inclus</span><b class="num">${P.nSingles ? P.nSingles + " (+" + P.nSingles * 5 + " % ventes)" : "aucun"}</b></div>
       <div class="flex between mt8"><span class="muted">Prévision 1ʳᵉ semaine</span><b class="num">${enough ? "~" + fmtN(forecast) + " ventes" : "—"}</b></div>
-      <div class="flex between mt8"><span class="muted">Coût promo</span><b class="num">${fmtE(promo.c)}</b></div>
+      <div class="flex between mt8"><span class="muted">Coût promo</span><b class="num">${fmtE(pcost)}</b></div>
       ${overNat ? `<p style="color:var(--orange);font-size:12.5px;margin:10px 0 0">⚠️ ${esc(a.name)} dépasse son rythme naturel (${maxProj(R.aid)}/an) : qualité −8 et moral en baisse.</p>` : ""}
       ${over ? `<p style="color:var(--red);font-size:12.5px;margin:10px 0 0">⛔ Limite de ${r.lim.maxYear} projet(s)/an atteinte (modifiable dans la fiche).</p>` : ""}
       ${!enough ? `<p style="color:var(--orange);font-size:12.5px;margin:10px 0 0">Choisis entre ${T.min} et ${T.max} sons${r.tracks.length < T.min ? ` : envoie ${esc(a.name)} au studio` : ""}.</p>` : ""}
     </div>
-    <button class="btn pri block mt12" data-act="rel-go" ${!enough || over || S.label.cash < promo.c ? "disabled" : ""}>🚀 Sortir « ${esc(R.title)} »</button>`;
+    <button class="btn pri block mt12" data-act="rel-go" ${!enough || over || S.label.cash < pcost ? "disabled" : ""}>🚀 Sortir « ${esc(R.title)} »</button>`;
 }
 
 function doRelease() {
@@ -1587,9 +1593,9 @@ function doRelease() {
   if (overNat) { q -= 8; r.morale = clamp(r.morale - 15, 0, 100); }
   if (a.ego > 70 && R.promo === 0) r.morale = clamp(r.morale - 8, 0, 100);
   r.tracks = r.tracks.filter(t => !R.sel.includes(t.id));
-  S.label.cash -= PROMOS[R.promo].c;
+  S.label.cash -= promoCost(R.promo, R.aid);
   const boost = etbBoost(R.aid);
-  const rel = createRelease({ owner: "me", aid: R.aid, type: R.type, q, promo: R.promo, feat: R.feat || null, title: R.title, extra: (1 + P.nSingles * 0.08) * boost * P.mult });
+  const rel = createRelease({ owner: "me", aid: R.aid, type: R.type, q, promo: R.promo, feat: R.feat || null, title: R.title, extra: (1 + P.nSingles * 0.05) * boost * P.mult });
   rel.singlesIn = P.nSingles; rel.coh = P.coh; rel.theme = P.th.n; rel.forecast = R.fc;
   rel.press = +clamp(P.press + rnd(-0.8, 0.8), 1, 10).toFixed(1);
   rel.lead = P.lead ? tTitle(P.lead) : ""; rel.topTrack = tTitle(P.used.slice().sort((x, y) => y.q - x.q)[0]);
@@ -1647,10 +1653,10 @@ function bilanHtml(rel) {
 }
 
 // ---------- Tournées
-const showDemand = id => { const w = W(id), r = rosterOf(id); const recent = r && (r.rel.concat(r.singles || [])).some(wk => S.week - wk < 26); return 400 * Math.exp(w.pop / 14) * (0.6 + w.hype / 100 * 0.8) * (recent ? 1.15 : 0.85); };
+const showDemand = id => { const w = W(id), r = rosterOf(id); const recent = r && (r.rel.concat(r.singles || [])).some(wk => S.week - wk < 26); const tired = Math.pow(0.6, ((r && r.showLog) || []).filter(wk => S.week - wk < 26).length); return 260 * Math.exp(w.pop / 15) * (0.6 + w.hype / 100 * 0.8) * (recent ? 1.15 : 0.8) * tired; };
 function bookShow(id, k) {
   const r = rosterOf(id), v = VENUES.find(x => x.k === k);
-  if (!r || !v || r.show || S.label.cash < v.cost) return;
+  if (!r || !v || r.show || S.label.cash < v.cost || S.week - ((r.showLog || []).slice(-1)[0] ?? -99) < 4) return;
   S.label.cash -= v.cost * DIFF().exp;
   r.show = { venue: k, week: S.week + 4 };
   news("🎟️", `${A(id).name} annonce un concert : ${v.n}, ${dateLbl(S.week + 4)}.`);
@@ -1659,13 +1665,14 @@ function resolveShow(r) {
   const v = VENUES.find(x => x.k === r.show.venue); r.show = null; if (!v) return null;
   const w = W(r.id), a = A(r.id);
   const fill = clamp(showDemand(r.id) * rnd(0.85, 1.15) / v.cap, 0.05, 1);
-  const tickets = Math.round(v.cap * fill), rev = tickets * v.ticket * 0.5;
+  const tickets = Math.round(v.cap * fill), rev = tickets * v.ticket * 0.4;
+  r.showLog = (r.showLog || []).concat(S.week).slice(-8);
   r.energy = clamp(r.energy - 25, 0, 100);
   S.stats.venues = S.stats.venues || {};
   const st = S.stats.venues[v.k] = S.stats.venues[v.k] || { played: 0, full: 0 };
   st.played++;
   let fx;
-  if (fill >= 0.97) { st.full++; w.hype = clamp(w.hype + 15, 0, 100); w.pop = clamp(w.pop + 0.5 + v.tier * 0.5, 0, 100); S.label.rep = clamp(S.label.rep + v.tier * 0.6, 0, 100); r.morale = clamp(r.morale + 15, 0, 100); fx = `COMPLET ! Hype +15, popularité +${(0.5 + v.tier * 0.5).toFixed(1).replace(".", ",")}.`; news("🏟️", `${a.name} remplit ${v.n} !`); }
+  if (fill >= 0.97) { st.full++; w.hype = clamp(w.hype + 12, 0, 100); w.pop = clamp(w.pop + 0.15 + v.tier * 0.1, 0, 100); S.label.rep = clamp(S.label.rep + v.tier * 0.1, 0, 100); r.morale = clamp(r.morale + 15, 0, 100); fx = `COMPLET ! Hype +12, popularité +${(0.15 + v.tier * 0.1).toFixed(1).replace(".", ",")}.`; news("🏟️", `${a.name} remplit ${v.n} !`); }
   else if (fill < 0.5) { const x = rnd(2, 5); w.pop = clamp(w.pop - x, 1, 100); r.morale = clamp(r.morale - 12, 0, 100); fx = `Salle à moitié vide… popularité −${Math.round(x)}, moral −12.`; news("😬", `${a.name} joue devant une salle à moitié vide (${v.n}).`); }
   else { w.hype = clamp(w.hype + 6, 0, 100); r.morale = clamp(r.morale + 5, 0, 100); fx = "Belle soirée. Hype +6."; }
   return { id: r.id, venue: v.k, fill, tickets, rev, cost: v.cost, fx };
@@ -1675,8 +1682,9 @@ function showsHtml(id) {
   const dem = showDemand(id);
   return `<h3 class="sec">🎟️ Concerts</h3><div class="card">
     ${r.show ? `<div class="flex between"><div><b>${VENUES.find(v => v.k === r.show.venue).n}</b><div class="muted" style="font-size:12px">Prévu ${dateLbl(r.show.week)}</div></div><button class="btn sm danger" data-act="cancelshow" data-id="${id}">Annuler</button></div>`
+      : S.week - ((r.showLog || []).slice(-1)[0] ?? -99) < 4 ? `<p class="muted" style="margin:0">⏳ ${esc(A(id).name)} se remet de son dernier concert : réservation possible dans ${4 - (S.week - r.showLog.slice(-1)[0])} sem.</p>`
       : VENUES.map(v => { const est = Math.min(100, Math.round(dem / v.cap * 100)); return `<div class="uprow"><div class="ic">${["🍻", "🎭", "🎪", "🏛️", "🏟️", "🏆"][v.tier]}</div><div class="ut"><b>${v.n}</b><small>${fmtN(v.cap)} places · billet ${v.ticket} € · remplissage estimé <span class="${est >= 95 ? "up" : est < 55 ? "down" : ""}">~${est} %</span></small></div><button class="btn sm ${S.label.cash >= v.cost ? "pri" : ""}" data-act="book" data-id="${id}" data-v="${v.k}" ${S.label.cash < v.cost ? "disabled" : ""}>${fmtE(v.cost)}</button></div>`; }).join("")}
-    <p class="muted" style="font-size:12px;margin:10px 0 0">Le concert a lieu 4 semaines après la réservation. Remplissage selon la popularité, la hype et les sorties récentes.</p></div>`;
+    <p class="muted" style="font-size:12px;margin:10px 0 0">Le concert a lieu 4 semaines après la réservation. Remplissage selon la popularité, la hype et les sorties récentes. Trop de concerts en 6 mois lassent le public.</p></div>`;
 }
 
 // ---------- Médias
@@ -1685,25 +1693,27 @@ function mediaHtml(id) {
   const busy = r.mediaWeek === S.week;
   return `<h3 class="sec">🎙️ Médias</h3><div class="card">
     ${busy ? `<p class="muted" style="font-size:12.5px;margin:0 0 6px">Déjà un passage média cette semaine.</p>` : `<p class="muted" style="font-size:12.5px;margin:0 0 6px">Un passage média par semaine et par artiste.</p>`}
-    ${MEDIAS.map(m => { const lock = w.pop < m.min; return `<div class="uprow"><div class="ic">${m.e}</div><div class="ut"><b>${m.n}</b><small>${lock ? `🔒 Popularité ${m.min} requise` : m.d}</small></div><button class="btn sm ${!lock && !busy && S.label.cash >= m.c ? "pri" : ""}" data-act="media" data-id="${id}" data-v="${m.k}" ${lock || busy || S.label.cash < m.c ? "disabled" : ""}>${m.c ? fmtE(m.c) : "Gratuit"}</button></div>`; }).join("")}
+    ${MEDIAS.map(m => { const lock = w.pop < m.min; const cd = 8 - (S.week - ((r.mediaUsed || {})[m.k] ?? -99)); const off = lock || busy || cd > 0 || S.label.cash < m.c; return `<div class="uprow"><div class="ic">${m.e}</div><div class="ut"><b>${m.n}</b><small>${lock ? `🔒 Popularité ${m.min} requise` : cd > 0 ? `⏳ De nouveau dans ${cd} sem.` : m.d}</small></div><button class="btn sm ${!off ? "pri" : ""}" data-act="media" data-id="${id}" data-v="${m.k}" ${off ? "disabled" : ""}>${m.c ? fmtE(m.c) : "Gratuit"}</button></div>`; }).join("")}
   </div>`;
 }
 function doMedia(id, k, free) {
   const r = rosterOf(id), w = W(id), a = A(id), m = MEDIAS.find(x => x.k === k);
   if (!r || !m) return "";
-  if (!free) { if (r.mediaWeek === S.week || S.label.cash < m.c || w.pop < m.min) return ""; S.label.cash -= m.c; r.mediaWeek = S.week; }
+  r.mediaUsed = r.mediaUsed || {};
+  if (!free) { if (r.mediaWeek === S.week || S.label.cash < m.c || w.pop < m.min || S.week - (r.mediaUsed[k] ?? -99) < 8) return ""; S.label.cash -= m.c; r.mediaWeek = S.week; }
+  r.mediaUsed[k] = S.week;
   r.energy = clamp(r.energy - m.en, 0, 100);
   const stat = m.stat === "plume" ? w.plume : m.stat === "hit" ? w.hit : m.stat === "envie" ? a.envie : m.stat === "calme" ? 100 - a.ego : (w.plume + w.hit) / 2;
   const ok = Math.random() < clamp(0.35 + (stat - 50) / 80, 0.15, 0.92);
   const H = v => { w.hype = clamp(w.hype + v, 0, 100); }, Pp = v => { w.pop = clamp(w.pop + v, 1, 100); };
   let t;
   switch (k) {
-    case "twitch": if (ok) { H(9); t = "Le live cartonne, le chat est en feu. Hype +9."; } else { H(3); t = "Live tranquille. Hype +3."; } break;
-    case "booska": if (ok) { H(12); Pp(1.5); w.plume = Math.min(99, w.plume + 1); t = "Freestyle validé partout. Hype +12, popularité +1,5."; } else { Pp(-1.5); t = "Freestyle raté, les commentaires sont durs. Popularité −1,5."; } break;
-    case "interview": if (ok) { H(6); S.label.rep = clamp(S.label.rep + 1, 0, 100); r.morale = clamp(r.morale + 5, 0, 100); t = "Interview touchante, l'image du label progresse. Hype +6, réputation +1."; } else { Pp(-3); t = "Une phrase choque, polémique. Popularité −3."; } break;
-    case "planete": if (ok) { H(14); Pp(1); t = "Semaine Planète Rap réussie. Hype +14, popularité +1."; } else { H(4); t = "Passage correct sans plus. Hype +4."; } if (Math.random() < 0.03) { Pp(-3); t += " Mais un dérapage en direct : popularité −3."; } break;
-    case "session": if (ok) { H(16); Pp(2.5); t = "La session live tourne partout. Hype +16, popularité +2,5."; } else { H(5); t = "Bonne session, sans plus. Hype +5."; } break;
-    case "tv": if (ok) { H(22); Pp(2); t = "Moment télé marquant. Hype +22, popularité +2."; } else { Pp(-5); w.hype = 0; t = "Bad buzz à la télé. Popularité −5."; } break;
+    case "twitch": if (ok) { H(6); t = "Le live cartonne, le chat est en feu. Hype +6."; } else { H(2); t = "Live tranquille. Hype +2."; } break;
+    case "booska": if (ok) { H(9); Pp(0.8); w.plume = Math.min(99, w.plume + 0.5); t = "Freestyle validé partout. Hype +9, popularité +0,8."; } else { Pp(-1.5); t = "Freestyle raté, les commentaires sont durs. Popularité −1,5."; } break;
+    case "interview": if (ok) { H(6); S.label.rep = clamp(S.label.rep + 0.4, 0, 100); r.morale = clamp(r.morale + 5, 0, 100); t = "Interview touchante, l'image du label progresse. Hype +6."; } else { Pp(-3); t = "Une phrase choque, polémique. Popularité −3."; } break;
+    case "planete": if (ok) { H(11); Pp(0.6); t = "Semaine Planète Rap réussie. Hype +11, popularité +0,6."; } else { H(4); t = "Passage correct sans plus. Hype +4."; } if (Math.random() < 0.03) { Pp(-3); t += " Mais un dérapage en direct : popularité −3."; } break;
+    case "session": if (ok) { H(12); Pp(1.2); t = "La session live tourne partout. Hype +12, popularité +1,2."; } else { H(5); t = "Bonne session, sans plus. Hype +5."; } break;
+    case "tv": if (ok) { H(16); Pp(1); t = "Moment télé marquant. Hype +16, popularité +1."; } else { Pp(-5); w.hype = 0; t = "Bad buzz à la télé. Popularité −5."; } break;
   }
   news(m.e, `${a.name} — ${m.n} : ${t}`);
   return t;
@@ -1904,7 +1914,7 @@ function doSingle() {
   rel.clip = tr.sclip ? Math.max(G.clip, 2) : G.clip; rel.viral = viral; rel.forecast = G.fc; rel.topTrack = tTitle(tr);
   tr.single = rel.id; // le son reste dans le stock : il pourra figurer sur l'album
   if (G.feat) { const fr = rosterOf(G.feat); if (fr) fr.energy = clamp(fr.energy - 3, 0, 100); }
-  if (viral) { w.pop = clamp(w.pop + 2, 0, 100); }
+  if (viral) { w.pop = clamp(w.pop + 1, 0, 100); }
   r.singles = r.singles || []; r.singles.push(S.week);
   S.releases.push(rel); S.stats.releases++;
   r.morale = clamp(r.morale + 3, 0, 100);
@@ -2233,6 +2243,14 @@ const ACT = {
     r.contract = { start: S.week, end: S.week + 104, royalty: +d.roy, advance: +d.adv }; r.renewAsked = false; r.rivalOffer = null; r.morale = clamp(r.morale + 10, 0, 100); r.loyalty = clamp((r.loyalty ?? 50) + 8, 0, 100);
     news("📝", `${A(d.id).name} prolonge de 2 ans.`); SFX.play("confirm-unlock"); save(); closeSheet(); render();
   },
+  renewroy(d) {
+    const r = rosterOf(d.id); if (!r) return;
+    const p = clamp(((r.loyalty ?? 50) - 20) / 60 + (r.morale - 40) / 120, 0.05, 0.95);
+    if (Math.random() < p) {
+      r.contract = { start: S.week, end: S.week + 104, royalty: +d.roy, advance: 0 }; r.renewAsked = false; r.rivalOffer = null; r.morale = clamp(r.morale + 4, 0, 100);
+      news("📝", `${A(d.id).name} prolonge de 2 ans sans avance (${d.roy} % de royalties).`); SFX.play("confirm-unlock"); save(); closeSheet(); render();
+    } else { SFX.play("error-soft-thud"); toast(`${A(d.id).name} refuse : il veut une avance.`, "🙅"); const b = document.querySelector('[data-act="renewroy"]'); if (b) b.disabled = true; }
+  },
   letgo(d) {
     const r = rosterOf(d.id), ro = r && r.rivalOffer;
     releaseArtist(d.id);
@@ -2362,5 +2380,5 @@ document.addEventListener("backbutton", () => { if (sheetOpen()) closeSheet(); }
 // ---------------------------------------------------------------- boot
 renderStart();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-window.__RM = { get S() { return S; }, nextWeek, ACT, forceEvent() { modalQueue.push({ type: "event" }); flushModals(); } };
+window.__RM = { get S() { return S; }, nextWeek, ACT, forceEvent() { modalQueue.push({ type: "event" }); flushModals(); }, flush: () => flushModals(), qlen: () => modalQueue.length, price: id => priceFor(id), demand: id => showDemand(id), relDefaults: R => relDefaults(R), get REL() { return REL; }, get SG() { return SG; } };
 })();
