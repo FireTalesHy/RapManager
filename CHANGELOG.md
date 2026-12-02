@@ -1,5 +1,13 @@
 # Changelog — Rap Manager
 
+## v1.12 — Mode normal plus accessible
+Le mode normal était trop dur : il fallait des années pour sortir un artiste de l'anonymat.
+- **Normal** : 250 k€ au départ (au lieu de 150 k€), revenus +20 %, dépenses −10 %.
+- **Progression plus rapide en normal** : popularité gagnée après une sortie +35 %, réputation +35 %, public des concerts +12 %.
+- **Indé friendly** encore plus détendu : 500 k€, revenus +40 %, dépenses −25 %, progression +60 %.
+- **Hardcore et Légende de la rue** gardent leur difficulté (l'ancien équilibrage pour Hardcore, un peu plus dur pour Légende).
+- Testé sur des parties simulées : en normal, top 10 vers la 3ᵉ année et N°1 vers la 4ᵉ (contre 5 à 6 ans avant). Les parties en cours profitent du nouvel équilibrage.
+
 ## v1.11 — Organisateur de concerts
 - **Organisateur** (nouvelle amélioration dans « Empire du label », 120 k€ + 4 k€/sem, réputation 15) : il réserve les concerts de tes artistes automatiquement.
   - Tu choisis **pour quels artistes** il travaille (interrupteur par artiste).

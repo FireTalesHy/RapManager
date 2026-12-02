@@ -27,7 +27,7 @@ function fmtN(n) {
   if (n >= 1e3) return (n / 1e3).toFixed(1).replace(".", ",") + " k";
   return Math.round(n) + "";
 }
-const VERSION = "1.11.0";
+const VERSION = "1.12.0";
 const OLD_SAVE_KEY = "rapmanager:save:v1";
 const SLOTS = [1, 2, 3];
 const slotKey = n => "rapmanager:slot:" + n;
@@ -40,10 +40,10 @@ try {
 } catch (e) {}
 // Difficulté : joue sur l'économie (revenus et dépenses)
 const DIFFS = {
-  easy: { n: "Indé friendly", d: "400 k€ · revenus +20 %, dépenses −20 %", cash: 400000, inc: 1.2, exp: 0.8 },
-  normal: { n: "Normal", d: "150 k€ · économie standard", cash: 150000, inc: 1, exp: 1 },
-  hard: { n: "Hardcore", d: "60 k€ · revenus −15 %, dépenses +25 %", cash: 60000, inc: 0.85, exp: 1.25 },
-  legend: { n: "Légende de la rue", d: "30 k€ · revenus −25 %, dépenses +45 %", cash: 30000, inc: 0.75, exp: 1.45 }
+  easy: { n: "Indé friendly", d: "500 k€ · revenus +40 %, dépenses −25 %, progression rapide", cash: 500000, inc: 1.4, exp: 0.75, pop: 1.6, rep: 1.6, dem: 1.25 },
+  normal: { n: "Normal", d: "250 k€ · revenus +20 %, dépenses −10 %", cash: 250000, inc: 1.2, exp: 0.9, pop: 1.35, rep: 1.35, dem: 1.12 },
+  hard: { n: "Hardcore", d: "60 k€ · revenus −15 %, dépenses +25 %", cash: 60000, inc: 0.85, exp: 1.25, pop: 1, rep: 1, dem: 1 },
+  legend: { n: "Légende de la rue", d: "30 k€ · revenus −25 %, dépenses +45 %", cash: 30000, inc: 0.75, exp: 1.45, pop: 0.9, rep: 0.9, dem: 0.95 }
 };
 const DIFF = () => DIFFS[S && S.diff] || DIFFS.normal;
 const START_YEAR = 2027;
@@ -567,11 +567,12 @@ function createRelease({ owner, aid, type, q, promo = 0, feat = null, title, ext
   const expected = baseline * hM * p.m * extra;
   const perfX = first / Math.max(1, expected);
   const gain = TYPES[type].w * (0.45 + clamp(Math.log2(Math.max(0.05, perf * 0.6 + perfX * 0.4)), -1, 1.3) * 0.7) * Math.pow(Math.max(0, 1 - w.pop / 105), 2) + (w.pop < 35 ? (35 - w.pop) * 0.03 * TYPES[type].w / 3 : 0);
-  w.pop = clamp(w.pop + gain, 1, 100);
+  const dg = owner === "me" && gain > 0 ? DIFF().pop || 1 : 1;
+  w.pop = clamp(w.pop + gain * dg, 1, 100);
   w.hype = clamp(w.hype + 22 + p.h + hypeBonus, 0, 100);
   if (sLike) w.lastSingle = S.week; else w.lastRel = S.week;
   if (feat) { W(feat).hype = clamp(W(feat).hype + 8, 0, 100); }
-  rel.gain = +gain.toFixed(1);
+  rel.gain = +(gain * dg).toFixed(1);
   return rel;
 }
 
@@ -774,7 +775,7 @@ function nextWeekInner() {
         rel.cert = c.lvl; S.stats.certs++;
         certEvents.push({ rel, c });
         const bonus = c.cls === "dia" ? 3 : c.cls === "pla" ? 1.2 : 0.6;
-        if (rel.unit === "eq" || c.cls === "dia") L.rep = clamp(L.rep + bonus * 0.35 * Math.max(0.15, 1 - L.rep / 100), 0, 100);
+        if (rel.unit === "eq" || c.cls === "dia") L.rep = clamp(L.rep + bonus * 0.35 * (DIFF().rep || 1) * Math.max(0.15, 1 - L.rep / 100), 0, 100);
         w.pop = clamp(w.pop + bonus * 0.15 * Math.max(0, 1 - w.pop / 105), 0, 100);
         if (r) r.morale = clamp(r.morale + 12, 0, 100);
       }
@@ -803,7 +804,7 @@ function nextWeekInner() {
   // --- réputation : tire vers la popularité moyenne du roster
   if (S.roster.length) {
     const top = Math.max(...S.roster.map(r => W(r.id).pop));
-    if (top * 0.6 > L.rep) L.rep = clamp(L.rep + 0.06, 0, 100);
+    if (top * 0.6 > L.rep) L.rep = clamp(L.rep + 0.06 * (DIFF().rep || 1), 0, 100);
   }
 
   // --- fin de semaine
@@ -2015,7 +2016,7 @@ function bilanHtml(rel) {
 }
 
 // ---------- Tournées
-const showDemand = id => { const w = W(id), r = rosterOf(id); const recent = r && (r.rel.concat(r.singles || [])).some(wk => S.week - wk < 26); const tired = Math.pow(0.6, ((r && r.showLog) || []).filter(wk => S.week - wk < 26).length); return 260 * Math.exp(w.pop / 15) * (0.6 + w.hype / 100 * 0.8) * (recent ? 1.15 : 0.8) * tired; };
+const showDemand = id => { const w = W(id), r = rosterOf(id); const recent = r && (r.rel.concat(r.singles || [])).some(wk => S.week - wk < 26); const tired = Math.pow(0.6, ((r && r.showLog) || []).filter(wk => S.week - wk < 26).length); return 260 * (DIFF().dem || 1) * Math.exp(w.pop / 15) * (0.6 + w.hype / 100 * 0.8) * (recent ? 1.15 : 0.8) * tired; };
 function bookShow(id, k) {
   const r = rosterOf(id), v = venuesFor().find(x => x.k === k);
   if (!r || !v || r.show || S.label.cash < v.cost || S.week - ((r.showLog || []).slice(-1)[0] ?? -99) < 4) return;
@@ -2341,6 +2342,7 @@ function confetti() {
 // ---------------------------------------------------------------- écran de départ
 let START = { diff: "normal", name: "", view: "home", slot: 0 };
 const NEWS_MENU = [
+  ["⚖️", "Mode normal plus accessible", "250 k€ au départ, revenus +20 %, dépenses −10 %, popularité et réputation qui montent plus vite"],
   ["🗓️", "Organisateur de concerts", "Il réserve les concerts à ta place, au rythme et pour les artistes que tu choisis"],
   ["🎛️", "Studio et améliorations", "Studio Pro : 2 améliorations par semaine et par artiste. Studio Légende : 3"],
   ["🎬", "Scènes des grands moments", "Disques d'or, platine et diamant, N°1, Victoires, festival, stade complet, salle vide, soir de sortie, signature, fin d'année"],
