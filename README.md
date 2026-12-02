@@ -7,7 +7,7 @@ Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur image,
 - **Navigateur** : https://firetaleshy.github.io/RapManager/
 - **Android** : télécharge `RapManager.apk` dans la release [apk-latest](https://github.com/FireTalesHy/RapManager/releases/tag/apk-latest) (autorise l'installation depuis des sources inconnues).
 
-**Version actuelle : 1.10** — Scènes des grands moments. Les [releases](https://github.com/FireTalesHy/RapManager/releases) contiennent les notes de chaque version et l'APK correspondant.
+**Version actuelle : 1.11** — Organisateur de concerts. Les [releases](https://github.com/FireTalesHy/RapManager/releases) contiennent les notes de chaque version et l'APK correspondant.
 
 ## Le jeu
 - **Plus de 230 rappeurs FR et francophones**, des légendes à la nouvelle vague (hyperpop, rage, plugg), plus des jeunes talents fictifs à découvrir chaque saison.
@@ -16,7 +16,7 @@ Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur image,
 - **Le développement** des artistes : coaching, beatmakers, préparateur physique, image, mentor.
 - **Des sorties variées** : singles (clip, push TikTok, buzz viral), Empty the bin, EP et albums, avec certifications Or, Platine et Diamant.
 - **Des labels rivaux** qui signent, surenchérissent, annoncent leurs gros albums et tentent de débaucher tes artistes. Programme tes sorties pour éviter (ou provoquer) le face-à-face.
-- **Ton empire** : ta salle de concert, ton festival, des beatmakers maison, du merch. Et chaque année, les **Victoires du rap**, puis un score d'héritage après 10 ans.
+- **Ton empire** : ta salle de concert, ton festival, des beatmakers maison, un organisateur de concerts, du merch. Et chaque année, les **Victoires du rap**, puis un score d'héritage après 10 ans.
 - **Une vraie direction artistique** : tracklist, single phare, intro et thème, puis un bilan détaillé de chaque sortie.
 - **Des tournées** de la petite salle au Stade de France, et des **passages médias** (Planète Rap, Booska-P, télé…).
 - **Des artistes avec leurs envies** : cadeaux, fidélité, demandes de clip spécial ou de featuring. Des contrats négociés (albums dus, 360, clause de départ) et du scouting pour dénicher les pépites.
@@ -24,6 +24,10 @@ Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur image,
 - **Un classement live** qui vit : buzz, chutes, révélations et palmarès de fin d'année.
 - **Des succès**, dont des succès rêves à débloquer avec des featurings improbables.
 - **Tutoriel, objectifs**, déblocage des stars avec la réputation, 3 emplacements de sauvegarde, export et import de partie.
+
+## Nouveautés de la v1.11
+- 🗓️ Organisateur de concerts : réservations automatiques, au rythme et pour les artistes que tu choisis, avec une salle maximum par artiste
+- 🎛️ Améliorer le studio permet plus d'améliorations d'artiste par semaine (1, 2 puis 3)
 
 ## Nouveautés de la v1.10
 - 🎬 11 scènes pixel art pour les grands moments : certifications, N°1, Victoires, festival, stade complet, salle vide, soir de sortie, fin d'année

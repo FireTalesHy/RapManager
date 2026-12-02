@@ -554,3 +554,20 @@ body.sheet-open #toast-root { bottom: auto; top: calc(var(--safe-t) + 10px); }
 .liveroster .lr:only-child .scene { grid-row: span 2; }
 .liveroster .lr:only-child b { margin-top: 0; align-self: end; font-size: 15px; }
 .liveroster .lr:only-child small { align-self: start; }
+
+/* ---------- organisateur ---------- */
+.olist { margin: 10px 0 4px; padding-left: 18px; color: var(--muted); font-size: 13px; display: grid; gap: 4px; }
+.orgac { transition: border-color .2s; }
+.orgac.on { border-color: #8b6cff66; background: linear-gradient(135deg, #8b6cff12, transparent 60%), var(--surface); }
+.orgac .ava { width: 40px; height: 40px; border-radius: 12px; }
+.olbl { font-size: 12px; color: var(--muted); font-weight: 700; margin: 12px 0 6px; }
+.orgac .chips { margin: 0; padding: 0; }
+.orgamini { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 10px; }
+.orgamini .ic { width: 34px; height: 34px; border-radius: 10px; background: #8b6cff26; display: grid; place-items: center; flex: none; }
+.orgamini b { display: block; font-size: 14px; }
+.orgamini small { display: block; color: var(--muted); font-size: 12px; }
+.upquota { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 700; padding: 8px 10px; border-radius: 11px; background: var(--surface2); }
+.upquota > span:first-child { flex: 1; }
+.upquota .pips { display: flex; gap: 4px; }
+.upquota .pips i { width: 14px; height: 6px; border-radius: 3px; background: var(--grad); }
+.upquota .pips i.on { background: #ffffff22; }

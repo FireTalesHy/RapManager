@@ -1,5 +1,17 @@
 # Changelog — Rap Manager
 
+## v1.11 — Organisateur de concerts
+- **Organisateur** (nouvelle amélioration dans « Empire du label », 120 k€ + 4 k€/sem, réputation 15) : il réserve les concerts de tes artistes automatiquement.
+  - Tu choisis **pour quels artistes** il travaille (interrupteur par artiste).
+  - Tu choisis **le rythme** : un concert toutes les 8 semaines, 3 mois, 4 mois ou 6 mois.
+  - Tu fixes **la salle maximum** : de la petite salle au Stade de France.
+  - Il prend la salle la plus rentable qu'il peut remplir à au moins 80 %, et s'adapte si le public se lasse.
+  - Il ne programme pas un artiste épuisé ou en fin de contrat. Pour chaque artiste, il indique ce qu'il compte faire.
+  - Les concerts sans surprise sont résumés dans une notification et dans l'actu. Les salles complètes en grande salle et les salles à moitié vides gardent leur écran.
+  - Réglages aussi accessibles depuis l'onglet « Live & biz » de chaque artiste.
+- **Le studio débloque plus d'améliorations** : Home studio, 1 amélioration par semaine et par artiste ; Studio Pro, 2 ; Studio Légende, 3. Un compteur montre celles qui restent cette semaine.
+- Correctif : une salle ou un festival construit la toute première semaine n'était pas pris en compte.
+
 ## v1.10 — Scènes des grands moments
 - **11 nouvelles scènes pixel art animées** pour les moments forts :
   - disque d'or, de platine et de diamant : l'artiste brandit sa plaque sous des rayons de lumière ;

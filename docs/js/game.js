@@ -27,7 +27,7 @@ function fmtN(n) {
   if (n >= 1e3) return (n / 1e3).toFixed(1).replace(".", ",") + " k";
   return Math.round(n) + "";
 }
-const VERSION = "1.10.0";
+const VERSION = "1.11.0";
 const OLD_SAVE_KEY = "rapmanager:save:v1";
 const SLOTS = [1, 2, 3];
 const slotKey = n => "rapmanager:slot:" + n;
@@ -150,6 +150,69 @@ const beatBonus = r => (S.empire && S.empire.beats || []).reduce((t, k) => { con
 const beatSpeed = () => (S.empire && S.empire.beats || []).reduce((t, k) => t + ((BEATS.find(x => x.k === k) || {}).sp || 0), 0);
 const OWN_VENUE = { k: "own", n: "Ta salle", cap: 3000, cost: 0, ticket: 38, tier: 2 };
 const venuesFor = () => (S.empire && S.empire.venue ? [OWN_VENUE] : []).concat(VENUES);
+// ---- Organisateur de concerts
+const ORGA = { cost: 120000, sal: 4000, rep: 15 };
+const ORGA_EVERY = [[8, "8 sem."], [12, "3 mois"], [16, "4 mois"], [26, "6 mois"]];
+const VSHORT = ["Petite salle", "Cigale", "Olympia", "Zénith", "Arena", "Stade"];
+const orgaCfg = id => { const E = S.empire || {}; E.orgaCfg = E.orgaCfg || {}; return E.orgaCfg[id] || (E.orgaCfg[id] = { on: false, every: 12, max: 5 }); };
+const lastShowOf = r => (r.showLog || []).slice(-1)[0] ?? -99;
+function orgaPick(r, cfg) {
+  const dem = showDemand(r.id), share = r.contract.d360 ? 0.55 : 0.4;
+  let best = null;
+  venuesFor().forEach(v => {
+    if (v.tier > cfg.max) return;
+    const cost = v.cost * DIFF().exp;
+    if (cost > S.label.cash * 0.6) return;
+    const fill = Math.min(1, dem / v.cap);
+    if (fill < (v.tier === 0 ? 0.55 : 0.8)) return;
+    const profit = v.cap * fill * v.ticket * share + (v.k === "own" ? v.cap * fill * v.ticket * 0.2 : 0) - cost;
+    const score = profit + (fill >= 0.97 ? v.tier * 3000 : 0);
+    if (profit > 0 && (!best || score > best.score)) best = { v, fill, profit, score };
+  });
+  return best;
+}
+// statut lisible pour l'écran de l'organisateur
+function orgaStatus(r, cfg) {
+  if (r.show) return `🎟️ ${venuesFor().find(v => v.k === r.show.venue).n} · ${dateLbl(r.show.week)}${r.show.auto ? "" : " (réservé par toi)"}`;
+  if (!cfg.on) return "En pause";
+  const wait = Math.max(4 - (S.week - lastShowOf(r)), cfg.every - 4 - (S.week - lastShowOf(r)));
+  if (wait > 0) return `⏳ Prochaine réservation dans ${wait} sem.`;
+  if (r.forced || r.energy < 35) return "😮‍💨 Attend que l'artiste reprenne de l'énergie";
+  if (r.contract.end - S.week <= 6) return "📜 Contrat bientôt fini : pas de réservation";
+  const b = orgaPick(r, cfg);
+  return b ? `✅ Réservera ${b.v.n} (~${Math.round(b.fill * 100)} %)` : "🔍 Aucune salle rentable pour l'instant";
+}
+function orgaTick() {
+  const E = S.empire; if (!E || !E.orga) return;
+  S.roster.forEach(r => {
+    const cfg = orgaCfg(r.id);
+    if (!cfg.on || r.show || r.forced || r.energy < 35 || r.contract.end - S.week <= 6) return;
+    const last = lastShowOf(r);
+    if (S.week - last < 4 || S.week + 4 - last < cfg.every) return;
+    const b = orgaPick(r, cfg); if (!b) return;
+    bookShow(r.id, b.v.k);
+    if (r.show) { r.show.auto = true; E.orgaBooked = (E.orgaBooked || 0) + 1; }
+  });
+}
+function orgaHtml() {
+  const E = S.empire || {};
+  if (!E.orga) {
+    const ok = S.label.rep >= ORGA.rep && S.label.cash >= ORGA.cost;
+    return `${S.roster.length ? momentHtml({ id: S.roster[0].id, kind: "stadium", tone: "acc", badge: "🗓️ Amélioration", title: "Organisateur de concerts" }) : `<h2>🗓️ Organisateur de concerts</h2>`}
+      <div class="card"><p style="margin:0">Il réserve les concerts de tes artistes à ta place, <b>au rythme que tu choisis</b> et <b>pour les artistes que tu décides</b>.</p>
+      <ul class="olist"><li>Il choisit la salle la plus rentable qu'il peut remplir à au moins 80 %.</li><li>Tu fixes la salle maximum pour chaque artiste.</li><li>Il ne programme pas un artiste épuisé ou en fin de contrat.</li><li>Les concerts sans surprise sont résumés dans une notification.</li></ul>
+      <div class="flex between mt8"><span class="muted">Embauche</span><b class="num">${fmtE(ORGA.cost)}</b></div><div class="flex between mt8"><span class="muted">Salaire</span><b class="num">${fmtE(ORGA.sal)}/sem</b></div>${S.label.rep < ORGA.rep ? `<div class="flex between mt8"><span class="muted">Réputation requise</span><b class="num down">${ORGA.rep}</b></div>` : ""}</div>
+      <button class="btn pri block mt12" data-act="orgahire" ${ok ? "" : "disabled"}>Embaucher · ${fmtE(ORGA.cost)}</button>`;
+  }
+  const on = S.roster.filter(r => orgaCfg(r.id).on).length;
+  return `<h2>🗓️ Organisateur</h2><p class="muted" style="margin:0">${on ? `Il gère les concerts de ${on} artiste${on > 1 ? "s" : ""}.` : "Active-le pour les artistes de ton choix."} ${E.orgaBooked ? `${E.orgaBooked} concert(s) réservé(s) jusqu'ici.` : ""} Salaire ${fmtE(ORGA.sal)}/sem.</p>
+    ${S.roster.map(r => { const c = orgaCfg(r.id); return `<div class="card orgac ${c.on ? "on" : ""} mt12">
+      <div class="flex between" style="gap:10px">${portrait(r.id)}<div style="flex:1;min-width:0"><b>${esc(A(r.id).name)}</b><small class="muted" style="display:block;font-size:12px">${orgaStatus(r, c)}</small></div><button class="tg ${c.on ? "on" : ""}" data-act="orgaon" data-id="${r.id}" aria-label="Activer"></button></div>
+      ${c.on ? `<div class="olbl">Rythme : un concert toutes les…</div><div class="chips wrapchips">${ORGA_EVERY.map(([n, l]) => `<button class="chip ${c.every === n ? "on" : ""}" data-act="orgaevery" data-id="${r.id}" data-v="${n}">${l}</button>`).join("")}</div>
+      <div class="olbl">Salle maximum</div><div class="chips wrapchips">${VSHORT.map((l, i) => `<button class="chip ${c.max === i ? "on" : ""}" data-act="orgamax" data-id="${r.id}" data-v="${i}">${l}</button>`).join("")}</div>` : ""}
+    </div>`; }).join("") || `<div class="empty">Aucun artiste signé.</div>`}
+    <button class="btn danger block mt16" data-act="orgafire">Licencier l'organisateur</button>`;
+}
 const EMPIRE = { venue: 2500000, venueRep: 35, festival: 1200000, festivalRep: 50, festivalYear: 400000 };
 
 // ---- Médias
@@ -174,10 +237,13 @@ const GIFTS = [
 ];
 
 const STUDIO = [
-  { n: "Home studio", fee: 600, q: 0, cost: 0 },
-  { n: "Studio Pro", fee: 3500, q: 6, cost: 120000 },
-  { n: "Studio Légende", fee: 8000, q: 12, cost: 500000 }
+  { n: "Home studio", fee: 600, q: 0, cost: 0, ups: 1 },
+  { n: "Studio Pro", fee: 3500, q: 6, cost: 120000, ups: 2 },
+  { n: "Studio Légende", fee: 8000, q: 12, cost: 500000, ups: 3 }
 ];
+// améliorations d'artiste possibles par semaine (selon le studio)
+const upPerWeek = () => (STUDIO[S.label.studio] || STUDIO[0]).ups;
+const upUsed = r => r.upWeek === S.week ? (r.upN || 1) : 0;
 // ---- Générateur de titres d'albums / EP, dans le style des vraies sorties rap FR
 const T_MONO = ["Destin", "Bitume", "Couronne", "Mirage", "Sablier", "Capitale", "Vertige", "Empire", "Odyssée", "Éclipse", "Gravité", "Ascension", "Équinoxe", "Mélancolie", "Fièvre", "Survie", "Horizon", "Électrochoc", "Paradoxe", "Prophétie", "Dynastie", "Monarchie", "Anomalie", "Genèse", "Exode", "Nébuleuse", "Labyrinthe", "Requiem", "Utopie", "Dystopie", "Ivresse", "Insomnie", "Catharsis", "Euphorie", "Chimère", "Amnésie", "Héritage", "Renaissance", "Sanctuaire", "Purgatoire", "Inferno", "Mausolée", "Abysse", "Ombre", "Totem", "Spectre", "Vestige", "Crépuscule", "Zénith", "Apogée"];
 const T_LAT = ["Nemesis", "Ultima", "Genesis", "Exodus", "Mortem", "Veritas", "Imperium", "Omega", "Aeternum", "Nocturne", "Infinity", "Solaris", "Valhalla", "Tenebris", "Lux", "Vendetta", "Fortuna", "Tempus", "Carnaval", "Mafioso", "Bandolero", "Vida Loca", "Fuego", "Plata", "Dolce Vita", "Kamikaze", "Shinobi", "Ronin", "Akira", "Tokyo Drift", "Neo", "Cyber", "Matrix", "Chrome", "Overdrive", "Afterlife", "Blackout", "Nightcall", "Lowkey", "Highway", "Midnight", "Starboy", "Lost Boy", "Heartbreak", "Paranoia", "Nostalgia", "Dopamine", "Adrénaline", "Kryptonite", "Purple Rain"];
@@ -586,7 +652,15 @@ function nextWeekInner() {
         break;
       }
     }
-    if (r.show && r.show.week <= S.week) { const res = resolveShow(r); if (res) { income += res.rev; modalQueue.push({ type: "show", res }); } }
+    if (r.show && r.show.week <= S.week) {
+      const auto = r.show.auto, res = resolveShow(r);
+      if (res) {
+        income += res.rev;
+        const v = venuesFor().find(y => y.k === res.venue);
+        if (auto && !(res.fill < 0.5 || (res.fill >= 0.97 && v && v.tier >= 3))) { S.orgaWeek = S.orgaWeek || []; S.orgaWeek.push(res); }
+        else modalQueue.push({ type: "show", res });
+      }
+    }
     wishTick(r);
     if ((S.planned || []).some(x => x.aid === r.id && x.week > S.week)) w.hype = clamp(w.hype + 2.5, 0, 100);
     if (r.merch && r.merch.stock > 0) {
@@ -613,6 +687,7 @@ function nextWeekInner() {
   if (S.empire) {
     if (S.empire.venue) income += 6000;
     cost += (S.empire.beats || []).reduce((t, k) => t + ((BEATS.find(x => x.k === k) || {}).sal || 0), 0);
+    if (S.empire.orga) { cost += ORGA.sal; orgaTick(); }
     if (S.empire.festival && S.week % 52 === 26 && S.empire.festLast !== curYear()) {
       S.empire.festLast = curYear();
       const tops = S.roster.map(r => W(r.id).pop).sort((x, y) => y - x).slice(0, 3);
@@ -762,6 +837,11 @@ function nextWeekInner() {
   save();
   render();
   toast(`${dateLbl()} — ${income - cost >= 0 ? "+" : ""}${fmtE(income - cost)}`, income - cost >= 0 ? "💸" : "📉");
+  if (S.orgaWeek && S.orgaWeek.length) {
+    const ow = S.orgaWeek; S.orgaWeek = [];
+    ow.forEach(x => news("🗓️", `${A(x.id).name} à ${venuesFor().find(v => v.k === x.venue).n} : ${Math.round(x.fill * 100)} % de remplissage, +${fmtE(x.rev)}.`));
+    toast(ow.length === 1 ? `Organisateur : ${A(ow[0].id).name} a joué (${Math.round(ow[0].fill * 100)} %, +${fmtE(ow[0].rev)})` : `Organisateur : ${ow.length} concerts, +${fmtE(ow.reduce((t, x) => t + x.rev, 0))}`, "🗓️");
+  }
   SFX.play(income > cost ? "coin-collect" : "click-crisp-primary");
   tutEvent("week");
   setTimeout(flushModals, 250);
@@ -1169,7 +1249,7 @@ function scrHome() {
   ${empireHtml()}
   <h3 class="sec">Studio</h3>
   <div class="card">
-    <div class="flex between"><div><b>${STUDIO[L.studio].n}</b><div class="muted" style="font-size:12.5px">Séance : ${fmtE(STUDIO[L.studio].fee)}/sem · Qualité +${STUDIO[L.studio].q}</div></div>
+    <div class="flex between"><div><b>${STUDIO[L.studio].n}</b><div class="muted" style="font-size:12.5px">Séance : ${fmtE(STUDIO[L.studio].fee)}/sem · Qualité +${STUDIO[L.studio].q} · ${STUDIO[L.studio].ups} amélio./sem par artiste</div>${nextStudio ? `<div class="muted" style="font-size:11.5px">Prochain : qualité +${nextStudio.q}, ${nextStudio.ups} amélio./sem</div>` : ""}</div>
     ${nextStudio ? `<button class="btn sm pri" data-act="upgrade" ${L.cash < nextStudio.cost ? "disabled" : ""}>${nextStudio.n} · ${fmtE(nextStudio.cost)}</button>` : `<span class="tag gold">MAX</span>`}</div>
   </div>
   <h3 class="sec">Actu du label</h3>
@@ -1195,7 +1275,7 @@ function todoHtml() {
   });
   if (S.roster.length && S.roster.length < 3 && S.label.cash > 200000) add("➕", "Agrandis ton roster", "Tu as de quoi signer un autre artiste", "tab", "market");
   const ns = STUDIO[S.label.studio + 1];
-  if (ns && S.label.cash > ns.cost * 2.5) add("🎛️", `Passe au ${ns.n}`, `${fmtE(ns.cost)} · meilleure qualité de son`, "upgrade", "");
+  if (ns && S.label.cash > ns.cost * 2.5) add("🎛️", `Passe au ${ns.n}`, `${fmtE(ns.cost)} · meilleurs sons, ${ns.ups} amélio./sem`, "upgrade", "");
   if (!items.length) return `<div class="todo mt12"><div class="todo-h"><b>Cette semaine</b></div><div class="todo-ok">✅ Tout roule. Choisis les activités et passe à la semaine suivante.</div></div>`;
   const ord = { hot: 0, go: 1, "": 2 };
   items.sort((a, b) => ord[a.lvl] - ord[b.lvl]);
@@ -1267,6 +1347,7 @@ function empireHtml() {
     <div class="card">
       <div class="uprow" style="border-top:0"><div class="ic">🏠</div><div class="ut"><b>Ta salle de concert</b><small>${E.venue ? "3 000 places : tes artistes y jouent sans location, +6 k€/sem de location aux autres" : `Réputation ${EMPIRE.venueRep} requise · tes artistes y jouent sans frais`}</small></div>${E.venue ? `<span class="tag green">Ouverte</span>` : `<button class="btn sm ${L.cash >= EMPIRE.venue && L.rep >= EMPIRE.venueRep ? "pri" : ""}" data-act="build" data-v="venue" ${L.cash < EMPIRE.venue || L.rep < EMPIRE.venueRep ? "disabled" : ""}>${fmtE(EMPIRE.venue)}</button>`}</div>
       <div class="uprow"><div class="ic">🎪</div><div class="ut"><b>Ton festival</b><small>${E.festival ? `Chaque été (S27), ${fmtE(EMPIRE.festivalYear)} d'organisation : billetterie, hype pour tout le roster, réputation` : `Réputation ${EMPIRE.festivalRep} requise · une édition chaque été`}</small></div>${E.festival ? `<span class="tag green">Créé</span>` : `<button class="btn sm ${L.cash >= EMPIRE.festival && L.rep >= EMPIRE.festivalRep ? "pri" : ""}" data-act="build" data-v="festival" ${L.cash < EMPIRE.festival || L.rep < EMPIRE.festivalRep ? "disabled" : ""}>${fmtE(EMPIRE.festival)}</button>`}</div>
+      <div class="uprow"><div class="ic">🗓️</div><div class="ut"><b>Organisateur</b><small>${E.orga ? (() => { const n = S.roster.filter(r => orgaCfg(r.id).on).length; return n ? `Gère les concerts de ${n} artiste${n > 1 ? "s" : ""} · ${fmtE(ORGA.sal)}/sem` : "Embauché · active-le pour tes artistes"; })() : `Réserve les concerts automatiquement${L.rep < ORGA.rep ? ` · réputation ${ORGA.rep} requise` : ""}`}</small></div><button class="btn sm ${!E.orga && L.cash >= ORGA.cost && L.rep >= ORGA.rep ? "pri" : ""}" data-act="orga">${E.orga ? "Régler" : fmtE(ORGA.cost)}</button></div>
       <div class="uprow"><div class="ic">🎛️</div><div class="ut"><b>Beatmakers maison</b><small>${beats.length ? beats.map(b => b.e + " " + b.n).join(" · ") : "Ils améliorent tous les sons du label"}</small></div><button class="btn sm" data-act="beats">${beats.length}/${BEAT_MAX}</button></div>
     </div>`;
 }
@@ -1664,10 +1745,12 @@ function merchHtml(id) {
 // ---------- développement (améliorations)
 function devHtml(id) {
   const r = rosterOf(id), w = W(id);
-  const busy = r.upWeek === S.week;
+  const per = upPerWeek(), used = upUsed(r), busy = used >= per;
+  const nxt = STUDIO[S.label.studio + 1];
   return `<h3 class="sec">Développement <span class="tag gold num" style="font-size:12px">Note ${ovr(id)}</span></h3>
     <div class="card">
-      ${busy ? `<p class="muted" style="font-size:12.5px;margin:0 0 6px">⏳ Une amélioration déjà lancée cette semaine. Prochaine possible la semaine prochaine.</p>` : `<p class="muted" style="font-size:12.5px;margin:0 0 6px">Une amélioration par semaine et par artiste.</p>`}
+      <div class="upquota"><span>Améliorations cette semaine</span><span class="pips">${Array.from({ length: per }, (_, i) => `<i class="${i < used ? "on" : ""}"></i>`).join("")}</span><b class="num">${per - used}/${per}</b></div>
+      <p class="muted" style="font-size:12px;margin:6px 0 4px">${busy ? "⏳ Plus d'amélioration possible cette semaine pour cet artiste." : `${STUDIO[S.label.studio].n} : ${per} amélioration${per > 1 ? "s" : ""} par semaine et par artiste.`}${nxt ? ` Le ${nxt.n} passe à ${nxt.ups}.` : ""}</p>
       ${UPGRADES.map(u => {
         const lv = upLvl(r, u.k), max = lv >= UP_MAX, cost = max ? 0 : upCost(id, u.k, lv);
         const capped = (u.k === "plume" && w.plume >= 99) || (u.k === "hit" && w.hit >= 99) || (u.k === "mentor" && w.pot >= 99);
@@ -1959,7 +2042,8 @@ function resolveShow(r) {
 function showsHtml(id) {
   const r = rosterOf(id), w = W(id);
   const dem = showDemand(id);
-  return `<h3 class="sec">🎟️ Concerts</h3><div class="card">
+  const oc = S.empire && S.empire.orga ? orgaCfg(id) : null;
+  return `<h3 class="sec">🎟️ Concerts</h3>${oc ? `<button class="card tap orgamini" data-act="orga"><span class="ic">🗓️</span><span style="flex:1;text-align:left"><b>Organisateur ${oc.on ? "actif" : "en pause"}</b><small>${oc.on ? `Toutes les ${ORGA_EVERY.find(x => x[0] === oc.every)[1]} · jusqu'à ${VSHORT[oc.max]} · ${orgaStatus(r, oc)}` : "Touche pour l'activer pour cet artiste"}</small></span><span class="muted">›</span></button>` : ""}<div class="card">
     ${r.show ? `<div class="flex between"><div><b>${venuesFor().find(v => v.k === r.show.venue).n}</b><div class="muted" style="font-size:12px">Prévu ${dateLbl(r.show.week)}</div></div><button class="btn sm danger" data-act="cancelshow" data-id="${id}">Annuler</button></div>`
       : S.week - ((r.showLog || []).slice(-1)[0] ?? -99) < 4 ? `<p class="muted" style="margin:0">⏳ ${esc(A(id).name)} se remet de son dernier concert : réservation possible dans ${4 - (S.week - r.showLog.slice(-1)[0])} sem.</p>`
       : venuesFor().map(v => { const est = Math.min(100, Math.round(dem / v.cap * 100)); return `<div class="uprow"><div class="ic">${v.k === "own" ? "🏠" : ["🍻", "🎭", "🎪", "🏛️", "🏟️", "🏆"][v.tier]}</div><div class="ut"><b>${v.n}</b><small>${fmtN(v.cap)} places · billet ${v.ticket} € · remplissage estimé <span class="${est >= 95 ? "up" : est < 55 ? "down" : ""}">~${est} %</span></small></div><button class="btn sm ${S.label.cash >= v.cost ? "pri" : ""}" data-act="book" data-id="${id}" data-v="${v.k}" ${S.label.cash < v.cost ? "disabled" : ""}>${fmtE(v.cost)}</button></div>`; }).join("")}
@@ -2257,6 +2341,8 @@ function confetti() {
 // ---------------------------------------------------------------- écran de départ
 let START = { diff: "normal", name: "", view: "home", slot: 0 };
 const NEWS_MENU = [
+  ["🗓️", "Organisateur de concerts", "Il réserve les concerts à ta place, au rythme et pour les artistes que tu choisis"],
+  ["🎛️", "Studio et améliorations", "Studio Pro : 2 améliorations par semaine et par artiste. Studio Légende : 3"],
   ["🎬", "Scènes des grands moments", "Disques d'or, platine et diamant, N°1, Victoires, festival, stade complet, salle vide, soir de sortie, signature, fin d'année"],
   ["✅", "Interface plus claire", "Accueil avec la liste des choses à faire, raccourcis sur les cartes artistes, textes plus lisibles"],
   ["🗂️", "Fiche artiste en onglets", "Profil, Carrière, Live & biz, Relation"],
@@ -2388,12 +2474,23 @@ const ACT = {
   settings() { openSheet(settingsHtml()); },
   build(d) {
     S.empire = S.empire || {}; const L = S.label;
-    if (d.v === "venue" && !S.empire.venue && L.cash >= EMPIRE.venue && L.rep >= EMPIRE.venueRep) { L.cash -= EMPIRE.venue; S.empire.venue = S.week; L.rep = clamp(L.rep + 3, 0, 100); news("🏠", `${L.name} ouvre sa propre salle de concert !`); }
-    else if (d.v === "festival" && !S.empire.festival && L.cash >= EMPIRE.festival && L.rep >= EMPIRE.festivalRep) { L.cash -= EMPIRE.festival; S.empire.festival = S.week; L.rep = clamp(L.rep + 3, 0, 100); news("🎪", `${L.name} lance son festival : première édition cet été.`); }
+    if (d.v === "venue" && !S.empire.venue && L.cash >= EMPIRE.venue && L.rep >= EMPIRE.venueRep) { L.cash -= EMPIRE.venue; S.empire.venue = S.week || 1; L.rep = clamp(L.rep + 3, 0, 100); news("🏠", `${L.name} ouvre sa propre salle de concert !`); }
+    else if (d.v === "festival" && !S.empire.festival && L.cash >= EMPIRE.festival && L.rep >= EMPIRE.festivalRep) { L.cash -= EMPIRE.festival; S.empire.festival = S.week || 1; L.rep = clamp(L.rep + 3, 0, 100); news("🎪", `${L.name} lance son festival : première édition cet été.`); }
     else return;
     SFX.play("level-up"); confetti(); checkObjectives(); save(); render();
   },
   beats() { openSheet(beatsHtml()); },
+  orga() { if (sheetOpen()) updateSheet(orgaHtml()); else openSheet(orgaHtml()); },
+  orgahire() {
+    S.empire = S.empire || {}; if (S.empire.orga || S.label.cash < ORGA.cost || S.label.rep < ORGA.rep) return;
+    S.label.cash -= ORGA.cost; S.empire.orga = true;
+    S.roster.forEach(r => { orgaCfg(r.id).on = true; });
+    news("🗓️", `${S.label.name} embauche un organisateur de concerts.`); SFX.play("confirm-unlock"); confetti(); save(); updateSheet(orgaHtml()); render();
+  },
+  orgafire() { if (!S.empire || !S.empire.orga) return; S.empire.orga = 0; SFX.play("toggle-switch-off"); news("🗓️", "L'organisateur de concerts quitte le label."); save(); closeSheet(); render(); },
+  orgaon(d) { const c = orgaCfg(d.id); c.on = !c.on; SFX.play(c.on ? "toggle-switch-on" : "toggle-switch-off"); save(); updateSheet(orgaHtml()); render(); },
+  orgaevery(d) { orgaCfg(d.id).every = +d.v; SFX.play("tap-ui-tick"); save(); updateSheet(orgaHtml()); },
+  orgamax(d) { orgaCfg(d.id).max = +d.v; SFX.play("tap-ui-tick"); save(); updateSheet(orgaHtml()); },
   beat(d) {
     S.empire = S.empire || {}; const mine = S.empire.beats = S.empire.beats || []; const b = BEATS.find(x => x.k === d.v); if (!b) return;
     if (mine.includes(b.k)) { S.empire.beats = mine.filter(k => k !== b.k); news("🎛️", `${b.n} quitte le label.`); SFX.play("toggle-switch-off"); }
@@ -2423,7 +2520,7 @@ const ACT = {
   upgrade() {
     const nx = STUDIO[S.label.studio + 1]; if (!nx || S.label.cash < nx.cost) return;
     S.label.cash -= nx.cost; S.label.studio++; S.label.rep = clamp(S.label.rep + 3, 0, 100);
-    news("🎛️", `Le label passe au ${nx.n} !`); SFX.play("level-up"); checkObjectives(); save(); render();
+    news("🎛️", `Le label passe au ${nx.n} !`); toast(`${nx.n} : ${nx.ups} améliorations par semaine et par artiste`, "🎛️"); SFX.play("level-up"); checkObjectives(); save(); render();
   },
   setact(d) {
     const r = rosterOf(d.id); if (!r) return;
@@ -2465,9 +2562,9 @@ const ACT = {
   "upgrade-artist"(d) {
     const r = rosterOf(d.id), w = W(d.id), a = A(d.id); if (!r) return;
     r.up = r.up || {};
-    const lv = upLvl(r, d.k); if (lv >= UP_MAX || r.upWeek === S.week) return;
+    const lv = upLvl(r, d.k); if (lv >= UP_MAX || upUsed(r) >= upPerWeek()) return;
     const cost = upCost(d.id, d.k, lv); if (S.label.cash < cost) return;
-    S.label.cash -= cost; r.up[d.k] = lv + 1; r.upWeek = S.week;
+    S.label.cash -= cost; r.up[d.k] = lv + 1; r.upN = upUsed(r) + 1; r.upWeek = S.week;
     setTimeout(checkAchievements, 50);
     const u = UPGRADES.find(x => x.k === d.k);
     if (d.k === "plume") { w.plume = Math.min(99, w.plume + 4); w.pot = Math.max(w.pot, w.plume); }
