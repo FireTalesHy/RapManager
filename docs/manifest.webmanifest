@@ -4,7 +4,7 @@
   "description": "Gère ton label de rap français.",
   "start_url": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#08080c",
   "theme_color": "#08080c",
   "icons": [

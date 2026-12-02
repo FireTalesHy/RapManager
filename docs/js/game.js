@@ -27,7 +27,7 @@ function fmtN(n) {
   if (n >= 1e3) return (n / 1e3).toFixed(1).replace(".", ",") + " k";
   return Math.round(n) + "";
 }
-const VERSION = "1.12.0";
+const VERSION = "1.13.0";
 const OLD_SAVE_KEY = "rapmanager:save:v1";
 const SLOTS = [1, 2, 3];
 const slotKey = n => "rapmanager:slot:" + n;
@@ -1220,7 +1220,7 @@ function scrHome() {
   const objs = OBJECTIVES.filter(o => !S.objectives[o.id]).slice(0, 3);
   const nextStudio = STUDIO[L.studio + 1];
   const net = S.lastIncome - S.lastCost;
-  return `
+  return `<div class="hcols"><div class="hcol">
   <div class="hero">
     <div class="flex between"><small class="muted">Trésorerie · ${dateLbl(S.week)}</small><span class="tag ${net >= 0 ? "green" : "red"} num">${net >= 0 ? "+" : "−"}${fmtE(Math.abs(net))} / sem.</span></div>
     <div class="big num ${L.cash < 0 ? "down" : ""}">${fmtE(L.cash)}</div>
@@ -1243,7 +1243,8 @@ function scrHome() {
   </div>
   ${(() => { const l = ACH(), n = l.filter(a => S.ach && S.ach[a.id] !== undefined).length; return `<button class="card tap achcard mt12" data-act="achlist"><div class="flex between"><span><b>🏆 Succès</b><small class="muted" style="display:block;font-size:12px">${n} / ${l.length} débloqués</small></span><span class="muted" style="font-size:13px">Voir →</span></div><div class="meter sm"><i style="width:${l.length ? n / l.length * 100 : 0}%"></i></div></button>`; })()}
   ${homeWishes()}
-  <h3 class="sec">Objectifs</h3>
+  </div><div class="hcol">
+  <h3 class="sec hfirst">Objectifs</h3>
   <div class="card">
     ${objs.map(o => `<div class="feed-item"><div class="ic">🎯</div><div style="flex:1"><p>${o.t}</p><small>Récompense : ${fmtE(o.rw)}</small></div></div>`).join("") || `<div class="empty"><div class="e">🏆</div>Tous les objectifs sont remplis. Légende.</div>`}
   </div>
@@ -1254,7 +1255,7 @@ function scrHome() {
     ${nextStudio ? `<button class="btn sm pri" data-act="upgrade" ${L.cash < nextStudio.cost ? "disabled" : ""}>${nextStudio.n} · ${fmtE(nextStudio.cost)}</button>` : `<span class="tag gold">MAX</span>`}</div>
   </div>
   <h3 class="sec">Actu du label</h3>
-  <div class="card">${S.news.slice(0, 12).map(n => `<div class="feed-item"><div class="ic">${n.i}</div><div><p>${esc(n.t)}</p><small>${dateLbl(n.w)}</small></div></div>`).join("")}</div>`;
+  <div class="card">${S.news.slice(0, 12).map(n => `<div class="feed-item"><div class="ic">${n.i}</div><div><p>${esc(n.t)}</p><small>${dateLbl(n.w)}</small></div></div>`).join("")}</div></div></div>`;
 }
 
 // ---------- À faire (accueil)
@@ -1287,7 +1288,7 @@ function todoHtml() {
 // ---------- Artistes
 function scrArtists() {
   if (!S.roster.length) return `<h1 class="page">Artistes</h1><div class="empty"><div class="e">🎤</div>Aucun artiste signé.<br><button class="btn pri mt12" data-act="tab" data-v="market">Aller au Mercato</button></div>`;
-  return `<h1 class="page">Artistes</h1><p class="sub">Choisis l'activité de la semaine pour chacun.</p>` +
+  return `<h1 class="page">Artistes</h1><p class="sub">Choisis l'activité de la semaine pour chacun.</p><div class="cgrid wide">` +
     S.roster.map((r, i) => {
       const a = A(r.id), w = W(r.id);
       const left = r.contract.end - S.week;
@@ -1307,7 +1308,7 @@ function scrArtists() {
         <div class="flex between mt8" style="font-size:11.5px"><span class="muted">${r.auto ? '<span class="tag green">AUTO</span> ' : ""}${r.forced ? '<span class="tag red">ARRÊT</span> ' : ""}Contrat : ${left > 0 ? Math.ceil(left / 4.33) + " mois" : "expiré"}</span><span class="muted">Projets : ${projThisYear(r)}/${r.lim.maxYear} cette année</span></div>
         <div class="rq"><button data-act="artist" data-id="${r.id}">👤 Fiche</button><button data-act="newsingle" data-id="${r.id}" ${r.tracks.length ? "" : "disabled"}>🎵 Single</button><button data-act="newrel" data-id="${r.id}" ${r.tracks.filter(t => !t.single).length >= 4 ? "" : "disabled"}>💿 Projet</button></div>
       </div>`;
-    }).join("");
+    }).join("") + `</div>`;
 }
 const projThisYear = r => r.rel.filter(w => S.week - w < 52).length;
 
@@ -1336,8 +1337,8 @@ function scrReleases() {
     <div class="seg" style="margin-top:16px">${[["all", "Tout"], ["single", "Singles"], ["proj", "Projets"]].map(([k, l]) => `<button class="${seg === k ? "on" : ""}" data-act="relseg" data-v="${k}">${l}</button>`).join("")}</div>
     ${calHtml()}
     <h3 class="sec">En cours <span class="muted">${live.length}</span></h3>
-    ${live.map(relRow).join("") || `<div class="empty"><div class="e">💿</div>Rien en ce moment.</div>`}
-    ${past.length ? `<h3 class="sec">Discographie du label</h3>${past.slice(0, 30).map(relRow).join("")}` : ""}`;
+    ${live.length ? `<div class="cgrid">${live.map(relRow).join("")}</div>` : `<div class="empty"><div class="e">💿</div>Rien en ce moment.</div>`}
+    ${past.length ? `<h3 class="sec">Discographie du label</h3><div class="cgrid">${past.slice(0, 30).map(relRow).join("")}</div>` : ""}`;
 }
 
 function empireHtml() {
@@ -1482,7 +1483,7 @@ function scrMarket() {
     </div></div></div>
     ${!V.marketOpen && active.length ? `<div class="apills">${active.map(([k, l]) => `<button class="apill" data-act="mclear" data-v="${k}">${esc(l)}<span aria-hidden="true">✕</span></button>`).join("")}<button class="apill ghost" data-act="mreset">Tout effacer</button></div>` : ""}
     <p class="muted" style="font-size:12.5px;margin:12px 2px 8px">${total} artiste${total > 1 ? "s" : ""}</p>
-    <div>${list.map(a => {
+    <div class="cgrid">${list.map(a => {
       const w = W(a.id), need = repNeeded(a.id), locked = S.label.rep < need;
       return `<div class="card tap ${locked ? "locked" : ""}" data-act="profile" data-id="${a.id}"><div class="artist">
         ${portrait(a.id)}
@@ -2342,6 +2343,7 @@ function confetti() {
 // ---------------------------------------------------------------- écran de départ
 let START = { diff: "normal", name: "", view: "home", slot: 0 };
 const NEWS_MENU = [
+  ["🖥️", "Affichage PC et horizontal", "Barre latérale, accueil sur deux colonnes, grilles, fenêtres centrées, rotation du téléphone. Sur PC : Espace = semaine suivante"],
   ["⚖️", "Mode normal plus accessible", "250 k€ au départ, revenus +20 %, dépenses −10 %, popularité et réputation qui montent plus vite"],
   ["🗓️", "Organisateur de concerts", "Il réserve les concerts à ta place, au rythme et pour les artistes que tu choisis"],
   ["🎛️", "Studio et améliorations", "Studio Pro : 2 améliorations par semaine et par artiste. Studio Légende : 3"],
@@ -2779,7 +2781,11 @@ document.addEventListener("touchend", e => {
 }, { passive: true });
 
 // bouton retour Android (Capacitor) / Échap
-document.addEventListener("keydown", e => { if (e.key === "Escape" && sheetOpen()) closeSheet(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && sheetOpen()) { if ($(".sheet .close")) closeSheet(); return; }
+  // PC : Espace = semaine suivante (hors champ de saisie, fenêtre ou tutoriel)
+  if ((e.key === " " || e.code === "Space") && !e.repeat && !sheetOpen() && $(".btn-next") && !e.target.closest("input, textarea, select, button") && !$("#tut-root").innerHTML.trim()) { e.preventDefault(); ACT.next(); }
+});
 document.addEventListener("backbutton", () => { if (sheetOpen()) closeSheet(); }, false);
 
 // ---------------------------------------------------------------- boot

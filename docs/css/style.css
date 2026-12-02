@@ -571,3 +571,98 @@ body.sheet-open #toast-root { bottom: auto; top: calc(var(--safe-t) + 10px); }
 .upquota .pips { display: flex; gap: 4px; }
 .upquota .pips i { width: 14px; height: 6px; border-radius: 3px; background: var(--grad); }
 .upquota .pips i.on { background: #ffffff22; }
+
+/* =========================================================
+   Affichage horizontal / PC (écrans larges)
+   ========================================================= */
+.cgrid > .card + .card { margin-top: 10px; }
+@media (min-width: 760px) {
+  #app { max-width: 1480px; }
+  .shell { display: grid; height: 100dvh; grid-template-columns: 200px minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "nav top strip" "nav main main"; }
+  .topbar { grid-area: top; padding: calc(var(--safe-t) + 12px) 20px 12px 24px; background: none; }
+  .stats-strip { grid-area: strip; padding: calc(var(--safe-t) + 12px) 20px 12px 0; align-items: center; }
+  .stats-strip .pill { min-width: 130px; }
+  #app[data-tab="home"] .stats-strip { display: flex; }
+  main { grid-area: main; padding: 6px 24px 40px; }
+  nav.tabs { grid-area: nav; position: static; transform: none; width: auto; display: flex; flex-direction: column; gap: 4px; align-self: stretch;
+    padding: calc(var(--safe-t) + 70px) 12px 100px; background: var(--bg2); backdrop-filter: none; border-top: 0; border-right: 1px solid var(--line); }
+  nav.tabs button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 11px 14px; font-size: 14px; border-radius: 12px; }
+  nav.tabs button svg { width: 20px; height: 20px; }
+  nav.tabs .badge { position: static; margin-left: auto; }
+  .nextbar { grid-area: nav; position: relative; left: auto; bottom: auto; transform: none; width: auto; align-self: end; padding: 0 12px calc(14px + var(--safe-b)); background: none; z-index: 22; }
+  .btn-next { flex-direction: column; height: auto; padding: 12px 8px; gap: 2px; border-radius: 14px; font-size: 15px; }
+  .btn-next svg { display: none; }
+  .btn-next .wk { font-size: 12px; }
+  .shell::before { content: "RAP MANAGER"; grid-area: nav; align-self: start; z-index: 22; padding: calc(var(--safe-t) + 24px) 26px 0; font-weight: 900; letter-spacing: .02em; font-size: 15px;
+    background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  /* grilles de cartes */
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; align-items: start; }
+  .cgrid.wide { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; }
+  .cgrid > .card + .card { margin-top: 0; }
+  .hcols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .hcol > .mt12:first-child, .hcol > .hero:first-child { margin-top: 0; }
+  h3.sec.hfirst { margin-top: 2px; }
+  .kgrid { grid-template-columns: repeat(3, 1fr); }
+  .liveroster { margin-left: 0; margin-right: 0; padding: 0; flex-wrap: wrap; }
+  .lr { width: calc(33.33% - 7px); }
+  /* fenêtres centrées */
+  .sheet { top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(620px, 94vw); max-height: min(92dvh, 900px); border-radius: 24px; border-bottom: 1px solid var(--line2);
+    padding-bottom: 24px; animation: dlg .25s cubic-bezier(.2,.9,.3,1); }
+  .sheet .grab { display: none; }
+  .sheet .mscene, .sheet-body > .foldable > .scene:first-child { width: min(100%, calc(52dvh * 4 / 3)); margin-left: auto; margin-right: auto; }
+  #app[data-tab="charts"] main > * { max-width: 920px; }
+  #toast-root { left: auto; right: 20px; bottom: calc(20px + var(--safe-b)); transform: none; width: min(380px, 40vw); }
+}
+@keyframes dlg { from { transform: translate(-50%, -46%); opacity: 0; } to { transform: translate(-50%, -50%); opacity: 1; } }
+
+/* PC : plus d'air */
+@media (min-width: 1100px) {
+  .shell { grid-template-columns: 232px minmax(0, 1fr) auto; }
+  main { padding: 8px 36px 48px; }
+  h1.page { font-size: 32px; }
+  .lr { width: calc(25% - 8px); }
+}
+
+/* Téléphone à l'horizontale : écran bas, on compacte */
+@media (min-width: 760px) and (max-height: 520px) {
+  .shell { grid-template-columns: 172px minmax(0, 1fr) auto; }
+  .topbar { padding-top: calc(var(--safe-t) + 8px); padding-bottom: 6px; }
+  .topbar .who span { display: none; }
+  .stats-strip { padding-top: calc(var(--safe-t) + 8px); padding-bottom: 6px; }
+  .pill { padding: 5px 10px; }
+  .pill small { font-size: 9.5px; }
+  .pill b { font-size: 14px; }
+  .stats-strip .pill { min-width: 100px; }
+  nav.tabs { padding: calc(var(--safe-t) + 44px) 8px 84px; gap: 0; overflow-y: auto; }
+  nav.tabs button { padding: 7px 10px; font-size: 13px; }
+  .shell::before { padding: calc(var(--safe-t) + 14px) 18px 0; font-size: 13px; }
+  .btn-next { padding: 9px 6px; font-size: 14px; }
+  .nextbar { padding-bottom: calc(8px + var(--safe-b)); padding-left: max(8px, env(safe-area-inset-left)); }
+  h1.page { font-size: 24px; margin-top: 2px; }
+  p.sub { margin-bottom: 10px; }
+  .sheet { max-height: 94dvh; padding-top: 14px; }
+  .mscene, .sheet .scene { width: min(100%, calc(48dvh * 4 / 3)); margin-left: auto; margin-right: auto; }
+  .mtitle { margin-top: 10px; font-size: 22px; }
+  .lr { width: calc(33.33% - 7px); }
+}
+
+/* Menu principal en paysage / PC */
+@media (min-width: 760px) {
+  .start2 { flex-direction: row; height: 100dvh; overflow: hidden; }
+  .hero2 { flex: 1.25; height: 100dvh; min-height: 0; }
+  .hero2 canvas { height: 100%; aspect-ratio: auto; object-fit: cover; }
+  .hero2 .fade { background: linear-gradient(to right, transparent 55%, var(--bg) 100%), linear-gradient(to bottom, transparent 55%, #08080ccc 100%); }
+  .hero2 .brand { bottom: 28px; left: 32px; }
+  .hero2 h1 { font-size: 72px; }
+  .menu2 { flex: 1; max-width: 520px; overflow-y: auto; justify-content: center; padding: 32px 36px; }
+  .menu2 > .ver { margin-top: 8px; }
+}
+@media (min-width: 760px) and (max-height: 520px) {
+  .hero2 h1 { font-size: 46px; }
+  .hero2 p { display: none; }
+  .menu2 { justify-content: flex-start; padding: 16px 22px; gap: 8px; }
+  .mbtn { padding: 10px 12px; flex-direction: row; align-items: center; }
+  .mbtn span { font-size: 18px; }
+  .continue { padding: 10px 14px; }
+}

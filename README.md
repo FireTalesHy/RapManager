@@ -1,13 +1,13 @@
 # 🎤 Rap Manager
 
-Jeu de gestion mobile (format vertical) : tu diriges un label de rap français.
+Jeu de gestion (téléphone à la verticale ou à l'horizontale, et PC) : tu diriges un label de rap français.
 Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur image, sors des singles, des EP et des albums… et emmène ton artiste jusqu'au **N°1 du classement live**.
 
 ## Jouer
 - **Navigateur** : https://firetaleshy.github.io/RapManager/
 - **Android** : télécharge `RapManager.apk` dans la release [apk-latest](https://github.com/FireTalesHy/RapManager/releases/tag/apk-latest) (autorise l'installation depuis des sources inconnues).
 
-**Version actuelle : 1.12** — Mode normal plus accessible. Les [releases](https://github.com/FireTalesHy/RapManager/releases) contiennent les notes de chaque version et l'APK correspondant.
+**Version actuelle : 1.13** — Affichage PC et horizontal. Les [releases](https://github.com/FireTalesHy/RapManager/releases) contiennent les notes de chaque version et l'APK correspondant.
 
 ## Le jeu
 - **Plus de 230 rappeurs FR et francophones**, des légendes à la nouvelle vague (hyperpop, rage, plugg), plus des jeunes talents fictifs à découvrir chaque saison.
@@ -24,6 +24,11 @@ Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur image,
 - **Un classement live** qui vit : buzz, chutes, révélations et palmarès de fin d'année.
 - **Des succès**, dont des succès rêves à débloquer avec des featurings improbables.
 - **Tutoriel, objectifs**, déblocage des stars avec la réputation, 3 emplacements de sauvegarde, export et import de partie.
+
+## Nouveautés de la v1.13
+- 🖥️ Affichage PC et téléphone à l'horizontale : barre latérale, colonnes, grilles, fenêtres centrées
+- 🔄 L'APK suit la rotation du téléphone
+- ⌨️ Sur PC : Espace pour la semaine suivante, Échap pour fermer une fenêtre
 
 ## Nouveautés de la v1.12
 - ⚖️ Mode normal rééquilibré : 250 k€ au départ, meilleurs revenus, progression plus rapide

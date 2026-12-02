@@ -1,5 +1,18 @@
 # Changelog — Rap Manager
 
+## v1.13 — Affichage PC et horizontal
+- **Nouvelle mise en page pour les écrans larges** (PC, tablette, téléphone tourné) :
+  - les onglets passent dans une barre latérale à gauche, avec le bouton « Semaine suivante » en bas ;
+  - trésorerie, réputation et résultat de la semaine restent en haut à droite ;
+  - l'accueil s'affiche sur deux colonnes ;
+  - artistes, Mercato et sorties s'affichent en grille ;
+  - les fenêtres s'ouvrent au centre de l'écran au lieu de monter du bas ;
+  - le menu principal met la scène pixel art d'un côté et les boutons de l'autre.
+- **Téléphone à l'horizontale** : version compacte adaptée aux écrans peu hauts (scènes et fenêtres redimensionnées).
+- **L'APK suit la rotation du téléphone** (il était bloqué en vertical).
+- **Raccourcis clavier sur PC** : Espace pour passer à la semaine suivante, Échap pour fermer une fenêtre.
+- L'affichage vertical sur téléphone ne change pas.
+
 ## v1.12 — Mode normal plus accessible
 Le mode normal était trop dur : il fallait des années pour sortir un artiste de l'anonymat.
 - **Normal** : 250 k€ au départ (au lieu de 150 k€), revenus +20 %, dépenses −10 %.
