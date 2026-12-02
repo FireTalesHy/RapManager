@@ -1,5 +1,12 @@
 # Changelog — Rap Manager
 
+## v1.9 — Interface plus claire
+- **Accueil repensé** : une liste « À faire cette semaine » qui montre ce qui demande ton attention (artiste épuisé ou démoralisé, sons prêts pour un EP ou un album, single à sortir pour relancer la hype, demandes d'artistes, contrats qui se terminent, sortie programmée, studio à améliorer). Touche une ligne pour y aller directement.
+- **Trésorerie en un coup d'œil** : le résultat de la semaine est affiché à côté du solde, et les indicateurs tiennent sur une grille compacte (rang, sorties en charts, certifs, sons en stock, Victoires, héritage).
+- **Cartes artistes** : raccourcis Fiche, Single et Projet directement sur la carte. L'activité choisie est bien mise en évidence.
+- **Lisibilité** : textes secondaires plus contrastés, titres de sections plus visibles, onglet actif mieux marqué, artistes verrouillés du Mercato plus lisibles avec un badge de réputation.
+- Le bouton « Semaine suivante » ne masque plus le contenu derrière lui.
+
 ## v1.8 — Empire, Victoires et calendrier
 - **Fiche artiste en onglets** : Profil, Carrière (contrat, limites, discographie), Live & biz (concerts, merch, médias) et Relation (fidélité, cadeaux, demandes).
 - **Calendrier de sorties** : les labels rivaux annoncent leurs gros albums quelques semaines à l'avance. Sortir la même semaine qu'une grosse sortie, c'est le **face-à-face** (−20 % pour toi, −15 % pour eux).
