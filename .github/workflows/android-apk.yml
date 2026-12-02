@@ -53,3 +53,26 @@ jobs:
             --target "${GITHUB_SHA}" \
             --title "Rap Manager — APK (${GITHUB_REF_NAME}, ${GITHUB_SHA::7})" \
             --notes "APK Android (format vertical). Télécharge RapManager.apk et installe-le sur ton téléphone (autorise les sources inconnues)."
+
+      - name: Publier la release versionnée (avec le changelog)
+        if: github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -oP 'const VERSION = "\K[^"]+' docs/js/game.js)
+          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V existe déjà"; exit 0; fi
+          python3 - "$V" <<'PY'
+          import sys, re
+          v = sys.argv[1]
+          short = re.sub(r"\.0$", "", v)
+          txt = open("CHANGELOG.md", encoding="utf-8").read()
+          parts = re.split(r"(?m)^## ", txt)
+          sec = next((p for p in parts if p.startswith("v" + v + " ") or p.startswith("v" + short + " ")), None)
+          title = sec.split("\n", 1)[0] if sec else "v" + v
+          body = sec.split("\n", 1)[1].strip() if sec else "Voir le changelog."
+          body += "\n\n📲 Jouer : https://firetaleshy.github.io/RapManager/\n🤖 APK : RapManager.apk ci-dessous\n\nChangelog complet : https://github.com/FireTalesHy/RapManager/blob/main/CHANGELOG.md"
+          open("notes.md", "w", encoding="utf-8").write(body)
+          open("title.txt", "w", encoding="utf-8").write("Rap Manager " + title)
+          PY
+          cp RapManager.apk "RapManager-v$V.apk"
+          gh release create "v$V" "RapManager-v$V.apk" --target "${GITHUB_SHA}" --title "$(cat title.txt)" --notes-file notes.md --latest=false

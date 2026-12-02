@@ -7,6 +7,8 @@ Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur image,
 - **Navigateur** : https://firetaleshy.github.io/RapManager/
 - **Android** : télécharge `RapManager.apk` dans la release [apk-latest](https://github.com/FireTalesHy/RapManager/releases/tag/apk-latest) (autorise l'installation depuis des sources inconnues).
 
+**Version actuelle : 1.8** — Empire, Victoires et calendrier. Les [releases](https://github.com/FireTalesHy/RapManager/releases) contiennent les notes de chaque version et l'APK correspondant.
+
 ## Le jeu
 - **Plus de 230 rappeurs FR et francophones**, des légendes à la nouvelle vague (hyperpop, rage, plugg), plus des jeunes talents fictifs à découvrir chaque saison.
 - **Des stats par artiste** : popularité basée sur les vraies écoutes, plume, sens du hit, rythme de sortie, envie, ego, potentiel. Certains sont marqués 🌟 prometteurs.
@@ -23,6 +25,13 @@ Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur image,
 - **Des succès**, dont des succès rêves à débloquer avec des featurings improbables.
 - **Tutoriel, objectifs**, déblocage des stars avec la réputation, 3 emplacements de sauvegarde, export et import de partie.
 
-Les nouveautés de chaque version sont dans le [changelog](CHANGELOG.md).
+## Nouveautés de la v1.8
+- 🗂️ Fiche artiste en onglets (Profil, Carrière, Live & biz, Relation)
+- 📅 Calendrier de sorties et face-à-face avec les labels rivaux, sorties programmées avec pré-hype
+- 🏗️ Empire du label : ta salle de concert, ton festival, des beatmakers maison, du merch
+- 🏆 Victoires du rap chaque année et score d'héritage après 10 ans
+- 🔎 Scouting des jeunes talents et 📜 contrats plus riches (albums dus, 360, clause de départ)
+
+Toutes les nouveautés, version par version, sont dans le [changelog](CHANGELOG.md).
 
 > Jeu de fan non officiel. Les stats des artistes sont des estimations de jeu.
