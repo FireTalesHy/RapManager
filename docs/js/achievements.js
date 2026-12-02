@@ -36,6 +36,7 @@
      ovr          note globale d'un artiste     { type:"ovr", value:90, artist?:"id" }
      upgrades     améliorations au max (niv. 5) { type:"upgrades", count:6, artist?:"id" }
      year         atteindre une année de jeu    { type:"year", year:2030 }
+     victories    Victoires du rap remportées   { type:"victories", count:1 }
      venue        concert dans une salle        { type:"venue", venue:"zenith"|"bercy"|"sdf"|..., full?:true }
      sales        ventes totales du label       { type:"sales", amount:1000000 }
      all          toutes les conditions de la liste "of"
@@ -121,6 +122,12 @@ window.ACHIEVEMENTS = [
     when: { type: "venue", venue: "bercy", full: true } },
   { id: "venue_sdf", icon: "🏆", title: "Stade de France complet", desc: "Remplir le Stade de France.", reward: 1000000,
     when: { type: "venue", venue: "sdf", full: true } },
+
+  // ---------- Victoires ----------
+  { id: "victoire1", icon: "🏆", title: "Première Victoire", desc: "Remporter une Victoire du rap.", reward: 100000,
+    when: { type: "victories", count: 1 } },
+  { id: "victoire5", icon: "👑", title: "Collectionneur", desc: "Remporter 5 Victoires du rap.", reward: 500000,
+    when: { type: "victories", count: 5 } },
 
   // ---------- Business ----------
   { id: "millionaire", icon: "💰", title: "Millionnaire", desc: "Avoir 1 M€ en trésorerie.", reward: 0,

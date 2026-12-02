@@ -1,5 +1,18 @@
 # Changelog — Rap Manager
 
+## v1.8 — Empire, Victoires et calendrier
+- **Fiche artiste en onglets** : Profil, Carrière (contrat, limites, discographie), Live & biz (concerts, merch, médias) et Relation (fidélité, cadeaux, demandes).
+- **Calendrier de sorties** : les labels rivaux annoncent leurs gros albums quelques semaines à l'avance. Sortir la même semaine qu'une grosse sortie, c'est le **face-à-face** (−20 % pour toi, −15 % pour eux).
+- **Sorties programmées** : annonce ton EP ou ton album jusqu'à 8 semaines à l'avance. La hype monte chaque semaine d'ici la sortie.
+- **Empire du label** : ta propre salle de concert (3 000 places, sans location), ton festival chaque été, et des beatmakers maison qui améliorent tous les sons.
+- **Merch** : commande du stock pour chaque artiste, vendu chaque semaine selon sa popularité et sa hype. Attention au stock invendu.
+- **Victoires du rap** : cérémonie chaque fin d'année (artiste, album, single, révélation), avec nominations, trophées et prestige.
+- **Score d'héritage** : bilan noté au bout de 10 ans, avec record personnel. La partie continue ensuite en mode libre.
+- **Scouting** : le potentiel et les stats des jeunes talents sont cachés tant que tu ne paies pas un recruteur ou une observation complète.
+- **Contrats plus riches** : albums dus (le contrat se prolonge s'ils ne sont pas livrés), contrat 360 (le label touche aussi sur les concerts et le merch), clause de départ qui protège face aux labels rivaux.
+- **Tutoriel mis à jour** avec les nouvelles mécaniques.
+- Nouveaux succès : Première Victoire, Collectionneur.
+
 ## v1.7.1 — Grand rééquilibrage
 Testé sur des parties simulées de 8 ans dans chaque difficulté. Avant, on était N°1 avec 45 M€ dès la 2ᵉ année ; maintenant, il faut 5 à 8 ans selon la difficulté.
 - **Popularité** : le gain après une sortie compare les ventes à ce qui était attendu (hype, promo, clip compris). Fini les +10 de popularité par single. Rester au sommet est plus dur.

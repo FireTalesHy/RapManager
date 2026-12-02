@@ -27,7 +27,7 @@ function fmtN(n) {
   if (n >= 1e3) return (n / 1e3).toFixed(1).replace(".", ",") + " k";
   return Math.round(n) + "";
 }
-const VERSION = "1.7.1";
+const VERSION = "1.8.0";
 const OLD_SAVE_KEY = "rapmanager:save:v1";
 const SLOTS = [1, 2, 3];
 const slotKey = n => "rapmanager:slot:" + n;
@@ -137,6 +137,21 @@ const VENUES = [
   { k: "bercy", n: "Accor Arena", cap: 20000, cost: 350000, ticket: 58, tier: 4 },
   { k: "sdf", n: "Stade de France", cap: 80000, cost: 1500000, ticket: 72, tier: 5 }
 ];
+// ---- Beatmakers maison (fictifs)
+const BEATS = [
+  { k: "mosaik", n: "Mosaïk", e: "🎹", q: 3, sp: 0.1, sal: 5000, styles: ["Trap", "Drill", "Hardcore"] },
+  { k: "oldsoul", n: "Old Soul", e: "📼", q: 4, sp: 0.05, sal: 8000, styles: ["Boom bap", "Conscient", "Old school"] },
+  { k: "nuitfauve", n: "Nuit Fauve", e: "🌙", q: 4, sp: 0.08, sal: 9000, styles: ["Cloud", "Mélodique", "Rap-chanté"] },
+  { k: "lazer", n: "Lazer 808", e: "⚡", q: 5, sp: 0.12, sal: 14000, styles: ["Rage", "Plugg", "Hyperpop"] },
+  { k: "vortex", n: "Vortex Beatz", e: "🌀", q: 6, sp: 0.15, sal: 22000, styles: ["Afro", "Mélodique", "Trap"] }
+];
+const BEAT_MAX = 3;
+const beatBonus = r => (S.empire && S.empire.beats || []).reduce((t, k) => { const b = BEATS.find(x => x.k === k); return t + (b ? b.q + (b.styles.includes(A(r.id).style) ? 3 : 0) : 0); }, 0);
+const beatSpeed = () => (S.empire && S.empire.beats || []).reduce((t, k) => t + ((BEATS.find(x => x.k === k) || {}).sp || 0), 0);
+const OWN_VENUE = { k: "own", n: "Ta salle", cap: 3000, cost: 0, ticket: 38, tier: 2 };
+const venuesFor = () => (S.empire && S.empire.venue ? [OWN_VENUE] : []).concat(VENUES);
+const EMPIRE = { venue: 2500000, venueRep: 35, festival: 1200000, festivalRep: 50, festivalYear: 400000 };
+
 // ---- Médias
 const MEDIAS = [
   { k: "twitch", e: "🎮", n: "Live Twitch", c: 0, en: 4, min: 0, stat: "envie", d: "Gratuit, petit public fidèle" },
@@ -357,6 +372,31 @@ function initRivals() {
   pool.sort(() => Math.random() - 0.5);
   S.labels.forEach((l, i) => pool.slice(i * 7, i * 7 + 7).forEach(id => { S.w[id].owner = l.id; S.w[id].cEnd = S.week + ri(20, 160); }));
 }
+function calendarTick() {
+  S.cal = (S.cal || []).filter(c => c.week >= S.week - 1);
+  // les labels rivaux annoncent leurs gros albums quelques semaines à l'avance
+  if (S.labels && S.cal.filter(c => c.week > S.week).length < 3 && Math.random() < 0.12) {
+    const l = pickR(S.labels);
+    const ids = Object.keys(S.w).filter(id => S.w[id].owner === l.id && S.w[id].pop >= 50 && DB[id] && !S.cal.some(c => c.aid === id)).sort((x, y) => S.w[y].pop - S.w[x].pop);
+    if (ids.length) {
+      const aid = ids[Math.floor(Math.random() * Math.min(3, ids.length))];
+      const c = { id: Math.random().toString(36).slice(2, 8), lab: l.id, aid, title: newTitle(), week: S.week + ri(5, 12) };
+      S.cal.push(c);
+      news("📣", `${l.name} annonce l'album de ${A(aid).name}, « ${c.title} », pour ${dateLbl(c.week)}.`);
+    }
+  }
+  // les sorties annoncées tombent
+  S.cal.filter(c => c.week === S.week && !c.done).forEach(c => {
+    c.done = true; const w = W(c.aid); if (!w || !DB[c.aid]) return;
+    const rel = createRelease({ owner: "npc", aid: c.aid, type: "album", q: clamp((w.plume + w.hit) / 2 + 8 + rnd(-6, 6), 30, 99), promo: 4, title: c.title, extra: 1.15 });
+    rel.lab = c.lab; rel.atk = true; S.npc.push(rel);
+    news("💥", `« ${c.title} » de ${A(c.aid).name} (${labelOf(c.lab) ? labelOf(c.lab).name : "label rival"}) sort aujourd'hui.`);
+  });
+  // tes sorties programmées
+  const due = (S.planned || []).filter(x => x.week <= S.week);
+  S.planned = (S.planned || []).filter(x => x.week > S.week);
+  due.forEach(performRelease);
+}
 function rivalsTick() {
   if (!S.labels) return;
   Object.keys(S.w).forEach(id => {
@@ -404,6 +444,9 @@ function acceptChance(id, off) {
   if (S.label.rep < repNeeded(id)) s -= 0.6;
   if (w.owner && w.owner !== "me") s -= 0.1;
   if (off.rival && off.advance < off.rival.bid) s -= 0.45;
+  if (off.albums !== undefined) s -= Math.max(0, off.albums - 2) * 0.06 * (a.ego / 50) - (off.albums === 0 ? 0.04 : 0);
+  if (off.d360) s -= 0.15;
+  if (off.clause !== undefined) s -= (off.clause - 1) * 0.04;
   return clamp((s - 0.72) / 0.36, 0, 0.97);
 }
 
@@ -417,7 +460,7 @@ function signArtist(id, off, free) {
   S.roster.push({
     id, energy: 90, morale: 75, act: "studio", tracks: [], auto: false,
     lim: { minEnergy: 25, maxYear: maxProj(id), stock: 12 },
-    contract: { start: S.week, end: S.week + off.years * 52, royalty: off.royalty, advance: off.advance },
+    contract: { start: S.week, end: S.week + off.years * 52, royalty: off.royalty, advance: off.advance, albums: off.albums || 0, delivered: 0, d360: !!off.d360, clause: off.clause ? Math.round(price(id) * off.clause / 500) * 500 : 0 },
     rel: [], lowMoraleWk: 0, forced: 0, idle: 0, xpPlume: 0, up: {}, upWeek: -1, loyalty: 50
   });
 }
@@ -428,7 +471,7 @@ const tTitle = t => t.t || (t.t = trackTitle());
 function trackQuality(r) {
   const a = A(r.id), w = W(r.id);
   const base = w.plume * 0.5 + w.hit * 0.5;
-  return clamp(base * (0.78 + 0.3 * r.morale / 100) + STUDIO[S.label.studio].q + upLvl(r, "team") * 3 + rnd(-12, 12) - (r.energy < 25 ? 8 : 0), 8, 100);
+  return clamp(base * (0.78 + 0.3 * r.morale / 100) + STUDIO[S.label.studio].q + upLvl(r, "team") * 3 + beatBonus(r) + rnd(-12, 12) - (r.energy < 25 ? 8 : 0), 8, 100);
 }
 
 function projBase(pop) { return 70000 * Math.pow(pop / 100, 3.2) + 600; }
@@ -443,7 +486,9 @@ function createRelease({ owner, aid, type, q, promo = 0, feat = null, title, ext
   const hM = 0.75 + w.hype / 100 * 0.6;
   const sLike = type === "single" || type === "etb";
   const fatigue = sLike ? ((S.week - (w.lastSingle ?? -99)) < 3 ? 0.7 : 1) : ((S.week - w.lastRel) < 6 ? 0.75 : 1);
-  const mult = qMult(q) * hM * p.m * fatigue * extra * rnd(0.82, 1.2);
+  let clashRel = null;
+  if (!sLike) clashRel = S.releases.concat(S.npc).find(x => x.week === S.week && x.unit === "eq" && x.owner !== owner && x.aid !== aid && W(x.aid) && W(x.aid).pop >= w.pop * 0.75 && W(x.aid).pop >= 45);
+  const mult = qMult(q) * hM * p.m * fatigue * extra * rnd(0.82, 1.2) * (clashRel ? 0.8 : 1);
   let first, unit;
   if (sLike) { first = singleBase(pop) * mult * (type === "etb" ? 0.32 : 1); unit = "streams"; }
   else { first = projBase(pop) * mult * (type === "ep" ? 0.38 : 1); unit = "eq"; }
@@ -451,6 +496,7 @@ function createRelease({ owner, aid, type, q, promo = 0, feat = null, title, ext
   const perf = first / baseline;
   const rel = { id: Math.random().toString(36).slice(2, 9), owner, aid, type, q: Math.round(q), title: title || (type === "single" ? trackTitle() : newTitle()), week: S.week, cur: first, total: 0, age: 0, cert: 0, feat, promo, alive: true, unit, perf: +perf.toFixed(2), peak: 99 };
   rel.hypeAt = Math.round(w.hype); rel.fatigued = fatigue < 1;
+  if (clashRel) { rel.clash = { title: clashRel.title, aid: clashRel.aid }; clashRel.cur *= 0.85; clashRel.clash = clashRel.clash || { title: rel.title, aid }; }
   // popularité + hype
   const expected = baseline * hM * p.m * extra;
   const perfX = first / Math.max(1, expected);
@@ -507,7 +553,7 @@ function nextWeekInner() {
     switch (r.act) {
       case "studio": {
         const fee = STUDIO[L.studio].fee; cost += fee;
-        let n = (0.35 + a.rate * 0.55) * (0.5 + a.envie / 100) * (r.energy > 30 ? 1 : 0.6) * (1 + upLvl(r, "team") * 0.1);
+        let n = (0.35 + a.rate * 0.55) * (0.5 + a.envie / 100) * (r.energy > 30 ? 1 : 0.6) * (1 + upLvl(r, "team") * 0.1 + beatSpeed());
         r.acc = (r.acc || 0) + n;
         while (r.acc >= 1) { r.tracks.push(mkTrack(r.id, trackQuality(r))); r.acc -= 1; }
         r.energy -= 10 * fatigue(r);
@@ -524,7 +570,7 @@ function nextWeekInner() {
         if (!hasOut(r)) { r.act = "promo"; }
         else {
           const gross = 4500 + 260000 * Math.pow(w.pop / 100, 2.6) * (0.7 + w.hype * 0.006);
-          income += gross * 0.35;
+          income += gross * (r.contract.d360 ? 0.5 : 0.35);
           w.hype = clamp(w.hype + 4, 0, 100);
           w.pop = clamp(w.pop + 0.18 * Math.max(0, 1 - w.pop / 110), 0, 100);
           r.energy -= 16 * fatigue(r); r.morale += 1; r.idle = 0;
@@ -542,6 +588,12 @@ function nextWeekInner() {
     }
     if (r.show && r.show.week <= S.week) { const res = resolveShow(r); if (res) { income += res.rev; modalQueue.push({ type: "show", res }); } }
     wishTick(r);
+    if ((S.planned || []).some(x => x.aid === r.id && x.week > S.week)) w.hype = clamp(w.hype + 2.5, 0, 100);
+    if (r.merch && r.merch.stock > 0) {
+      const sold = Math.min(r.merch.stock, Math.round(merchDemand(r.id) * rnd(0.8, 1.2)));
+      r.merch.stock = Math.floor((r.merch.stock - sold) * 0.99); r.merch.sold += sold;
+      income += sold * 35 * (r.contract.d360 ? 1 : 0.7);
+    }
     if (r.idle > 6 && a.envie > 70) r.morale -= 2;
     if (r.energy < 20) r.morale -= 3;
     if (r.energy <= 0) { r.forced = 2; r.morale -= 10; news("🚑", `${a.name} fait un burn-out ! 2 semaines d'arrêt.`); SFX.play("warning-buzz"); }
@@ -552,8 +604,28 @@ function nextWeekInner() {
     if (S.week - w.lastRel > 30) w.pop = Math.max(1, w.pop - 0.05);
     if (w.pop > 70) w.pop -= (w.pop - 70) * 0.01; // la concurrence au sommet
     // contrat
+    if (S.week + 1 >= r.contract.end && r.contract.albums && (r.contract.delivered || 0) < r.contract.albums && (r.contract.ext || 0) < 2) {
+      r.contract.end += 26; r.contract.ext = (r.contract.ext || 0) + 1; r.morale = clamp(r.morale - 10, 0, 100);
+      news("📜", `${a.name} doit encore ${r.contract.albums - (r.contract.delivered || 0)} album(s) : son contrat est prolongé de 6 mois.`);
+    }
     if (S.week + 1 >= r.contract.end && !r.renewAsked) { r.renewAsked = true; modalQueue.push({ type: "renew", id: r.id }); }
   });
+  if (S.empire) {
+    if (S.empire.venue) income += 6000;
+    cost += (S.empire.beats || []).reduce((t, k) => t + ((BEATS.find(x => x.k === k) || {}).sal || 0), 0);
+    if (S.empire.festival && S.week % 52 === 26 && S.empire.festLast !== curYear()) {
+      S.empire.festLast = curYear();
+      const tops = S.roster.map(r => W(r.id).pop).sort((x, y) => y - x).slice(0, 3);
+      const avg = tops.length ? tops.reduce((x, y) => x + y, 0) / tops.length : 0;
+      const att = Math.round(Math.min(45000, 500 * Math.exp(avg / 18)) * rnd(0.85, 1.1));
+      const rev = att * 65 * 0.6;
+      cost += EMPIRE.festivalYear; income += rev;
+      S.roster.forEach(r => { W(r.id).hype = clamp(W(r.id).hype + 15, 0, 100); r.morale = clamp(r.morale + 8, 0, 100); });
+      S.label.rep = clamp(S.label.rep + 1.5, 0, 100);
+      modalQueue.push({ type: "festival", att, rev, cost: EMPIRE.festivalYear });
+      news("🎪", `Le festival du label réunit ${fmtN(att)} personnes.`);
+    }
+  }
   const staff = S.roster.reduce((t, r) => t + Math.pow(W(r.id).pop, 3) * 0.025, 0);
   S.staffCost = staff;
   cost += 400 + 300 * S.roster.length + staff;
@@ -607,7 +679,10 @@ function nextWeekInner() {
       rel.cur *= d;
     }
     rel.age++;
-    if (rel.age === 1) { rel.w1 = rel.cur; if (rel.owner === "me") firstWeek.push(rel); }
+    if (rel.age === 1) {
+      rel.w1 = rel.cur; if (rel.owner === "me") firstWeek.push(rel);
+      if (rel.type === "album" || rel.type === "single") { S.yearRel = (S.yearRel || []).concat({ t: rel.title, aid: rel.aid, owner: rel.owner, type: rel.type, w1: rel.cur, press: rel.press || 0 }); if (S.yearRel.length > 400) S.yearRel = S.yearRel.sort((x, y) => y.w1 - x.w1).slice(0, 200); }
+    }
     rel.total += rel.cur;
     const eq = rel.unit === "streams" ? rel.cur / 1500 : rel.cur;
     const w = W(rel.aid);
@@ -663,6 +738,7 @@ function nextWeekInner() {
   S.cashHist.push(Math.round(L.cash)); if (S.cashHist.length > 60) S.cashHist.shift();
   S.week++;
   rivalsTick();
+  calendarTick();
   computeRanks();
 
   // cooldowns, talents
@@ -676,7 +752,8 @@ function nextWeekInner() {
   certEvents.forEach(ce => modalQueue.push({ type: "cert", ...ce }));
 
   // fin d'année
-  if (S.week % 52 === 0) modalQueue.push({ type: "year", year: curYear() - 1 });
+  if (S.week % 52 === 0) { modalQueue.push({ type: "victoires", res: computeVictoires(curYear() - 1) }); modalQueue.push({ type: "year", year: curYear() - 1 }); }
+  if (S.week === 520) modalQueue.push({ type: "final" });
 
   checkObjectives();
   nextWeek.running = false;
@@ -782,6 +859,7 @@ function evalCond(c) {
       const both = ro.includes(x) && ro.includes(y);
       return { done: ok, p: ok ? 1 : both ? 0.5 : (ro.includes(x) || ro.includes(y)) ? 0.25 : 0, txt: ok ? "Sorti" : both ? "Les deux sont signés : lance le feat !" : `Signe ${A(x) ? A(x).name : x} et ${A(y) ? A(y).name : y}` };
     }
+    case "victories": { const n = S.stats.victories || 0; return { done: n >= c.count, p: clamp(n / c.count, 0, 1), txt: `${n}/${c.count}` }; }
     case "venue": { const v = ((S.stats.venues || {})[c.venue]) || { played: 0, full: 0 }; const ok = c.full ? v.full > 0 : v.played > 0; return { done: ok, p: ok ? 1 : 0, txt: ok ? "Fait" : c.full ? "Pas encore complet" : "Pas encore joué" }; }
     case "viral": { const n = S.releases.filter(r => r.viral && matchArtist(c.artist, r.aid)).length; return { done: n >= c.count, p: clamp(n / c.count, 0, 1), txt: `${n}/${c.count}` }; }
     case "ovr": { const ids = ro.filter(id => matchArtist(c.artist, id)); const best = ids.length ? Math.max(...ids.map(ovr)) : 0; return { done: best >= c.value, p: clamp(best / c.value, 0, 1), txt: `Meilleure note : ${best}` }; }
@@ -897,6 +975,7 @@ function randomEvent() {
       { l: "Non merci", f: () => "OK." }] }; },
     () => { if (!S.labels) return null; const l = pickR(S.labels); const offer = Math.round(price(id) * 1.5); return { t: "Tentative de débauchage", e: "🕵️", scene: "deal", d: `${l.name} approche ${nm} en secret et lui promet monts et merveilles.`, ch: [
       { l: "Augmenter ses royalties (+5 %)", f: () => { r.contract.royalty = Math.min(60, r.contract.royalty + 5); r.loyalty = P((r.loyalty ?? 50) + 10); r.morale = P(r.morale + 6); return "Il reste, touché par le geste. Royalties +5 %, fidélité +10."; } },
+      ...(r.contract.clause && offer < r.contract.clause ? [{ l: `Invoquer sa clause de départ (${fmtE(r.contract.clause)})`, f: () => { r.loyalty = P((r.loyalty ?? 50) - 3); return `Leur offre ne couvre pas sa clause : ${l.name} repart bredouille.`; } }] : []),
       { l: "Lui rappeler d'où il vient", f: () => { if ((r.loyalty ?? 50) >= 60 || chance(0.45)) { r.loyalty = P((r.loyalty ?? 50) + 5); return "« C'est ici que tout a commencé. » Il reste."; } const fee = Math.round(price(id) * 0.8); S.label.cash += fee; releaseArtist(id, true); W(id).owner = l.id; W(id).cEnd = S.week + 156; return `Il part chez ${l.name}. Tu touches ${fmtE(fee)} d'indemnité.`; } },
       { l: `Accepter le transfert (+${fmtE(offer)})`, f: () => { S.label.cash += offer; releaseArtist(id, true); W(id).owner = l.id; W(id).cEnd = S.week + 156; return `${nm} part chez ${l.name}. +${fmtE(offer)}.`; } }] }; },
     () => ({ t: "Inspiration", e: "✨", scene: "studio", d: `${nm} est dans une phase d'inspiration folle.`, ch: [
@@ -1075,6 +1154,7 @@ function scrHome() {
   <div class="grid2 mt12">
     <div class="kpi"><small>Meilleur rang live</small><b class="num">${best ? "#" + best : "—"}</b><div class="delta muted">sur ${S.rankList.length} artistes</div></div>
     <div class="kpi"><small>Certifications</small><b class="num">${S.stats.certs}</b><div class="delta muted">${S.stats.releases} sorties</div></div>
+    <div class="kpi"><small>Score d'héritage</small><b class="num">${fmtN(legacyScore().total)}</b><div class="delta muted">${S.week < 520 ? "bilan dans " + Math.ceil((520 - S.week) / 52) + " an(s)" : "décennie terminée"} · 🏆 ${S.stats.victories || 0}</div></div>
     <div class="kpi"><small>Sons en stock</small><b class="num">${stock}</b><div class="delta muted">${S.roster.length} artiste(s)</div></div>
     <div class="kpi"><small>Sorties en cours</small><b class="num">${live}</b><div class="delta muted">en charts</div></div>
   </div>
@@ -1084,6 +1164,7 @@ function scrHome() {
   <div class="card">
     ${objs.map(o => `<div class="feed-item"><div class="ic">🎯</div><div style="flex:1"><p>${o.t}</p><small>Récompense : ${fmtE(o.rw)}</small></div></div>`).join("") || `<div class="empty"><div class="e">🏆</div>Tous les objectifs sont remplis. Légende.</div>`}
   </div>
+  ${empireHtml()}
   <h3 class="sec">Studio</h3>
   <div class="card">
     <div class="flex between"><div><b>${STUDIO[L.studio].n}</b><div class="muted" style="font-size:12.5px">Séance : ${fmtE(STUDIO[L.studio].fee)}/sem · Qualité +${STUDIO[L.studio].q}</div></div>
@@ -1108,7 +1189,7 @@ function scrArtists() {
           <div class="scene" data-act="artist" data-id="${r.id}"><canvas class="px" data-scene="${r.id}" data-kind="${r.act}"></canvas><span class="lbl ${r.act}"><i></i>${ACTS[r.act].n}</span></div>
           <div style="min-width:0" data-act="artist" data-id="${r.id}">
             <div class="flex between"><b style="font-size:16px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.name)}</b><span class="flex" style="gap:5px"><span class="tag gold num" title="Note globale">${ovr(r.id)}</span><span class="tag acc num">#${S.ranks[r.id]}</span></span></div>
-            <div class="muted" style="font-size:12px">${a.prom ? "🌟 " : ""}${a.style} · Pop ${Math.round(w.pop)} · ${r.tracks.length} sons</div>${r.wish || r.show ? `<div class="tags">${r.wish ? `<span class="tag pink">💭 Demande</span>` : ""}${r.show ? `<span class="tag gold">🎟️ ${VENUES.find(v => v.k === r.show.venue).n} · ${dateLbl(r.show.week)}</span>` : ""}</div>` : ""}
+            <div class="muted" style="font-size:12px">${a.prom ? "🌟 " : ""}${a.style} · Pop ${Math.round(w.pop)} · ${r.tracks.length} sons</div>${r.wish || r.show ? `<div class="tags">${r.wish ? `<span class="tag pink">💭 Demande</span>` : ""}${r.show ? `<span class="tag gold">🎟️ ${venuesFor().find(v => v.k === r.show.venue).n} · ${dateLbl(r.show.week)}</span>` : ""}</div>` : ""}
             <div class="bars">${bar("Énergie", r.energy, eCol(r.energy))}${bar("Moral", r.morale, eCol(r.morale))}${bar("Hype", w.hype, "var(--accent)")}</div>
           </div>
         </div>
@@ -1142,9 +1223,95 @@ function scrReleases() {
       <button class="relbtn proj" data-act="newrel"><span class="e">💿</span><b>EP / Album</b><small>4 à 18 sons · ventes</small></button>
     </div>
     <div class="seg" style="margin-top:16px">${[["all", "Tout"], ["single", "Singles"], ["proj", "Projets"]].map(([k, l]) => `<button class="${seg === k ? "on" : ""}" data-act="relseg" data-v="${k}">${l}</button>`).join("")}</div>
+    ${calHtml()}
     <h3 class="sec">En cours <span class="muted">${live.length}</span></h3>
     ${live.map(relRow).join("") || `<div class="empty"><div class="e">💿</div>Rien en ce moment.</div>`}
     ${past.length ? `<h3 class="sec">Discographie du label</h3>${past.slice(0, 30).map(relRow).join("")}` : ""}`;
+}
+
+function empireHtml() {
+  const E = S.empire || {};
+  const L = S.label;
+  const beats = (E.beats || []).map(k => BEATS.find(b => b.k === k)).filter(Boolean);
+  return `<h3 class="sec">🏗️ Empire du label</h3>
+    <div class="card">
+      <div class="uprow" style="border-top:0"><div class="ic">🏠</div><div class="ut"><b>Ta salle de concert</b><small>${E.venue ? "3 000 places : tes artistes y jouent sans location, +6 k€/sem de location aux autres" : `Réputation ${EMPIRE.venueRep} requise · tes artistes y jouent sans frais`}</small></div>${E.venue ? `<span class="tag green">Ouverte</span>` : `<button class="btn sm ${L.cash >= EMPIRE.venue && L.rep >= EMPIRE.venueRep ? "pri" : ""}" data-act="build" data-v="venue" ${L.cash < EMPIRE.venue || L.rep < EMPIRE.venueRep ? "disabled" : ""}>${fmtE(EMPIRE.venue)}</button>`}</div>
+      <div class="uprow"><div class="ic">🎪</div><div class="ut"><b>Ton festival</b><small>${E.festival ? `Chaque été (S27), ${fmtE(EMPIRE.festivalYear)} d'organisation : billetterie, hype pour tout le roster, réputation` : `Réputation ${EMPIRE.festivalRep} requise · une édition chaque été`}</small></div>${E.festival ? `<span class="tag green">Créé</span>` : `<button class="btn sm ${L.cash >= EMPIRE.festival && L.rep >= EMPIRE.festivalRep ? "pri" : ""}" data-act="build" data-v="festival" ${L.cash < EMPIRE.festival || L.rep < EMPIRE.festivalRep ? "disabled" : ""}>${fmtE(EMPIRE.festival)}</button>`}</div>
+      <div class="uprow"><div class="ic">🎛️</div><div class="ut"><b>Beatmakers maison</b><small>${beats.length ? beats.map(b => b.e + " " + b.n).join(" · ") : "Ils améliorent tous les sons du label"}</small></div><button class="btn sm" data-act="beats">${beats.length}/${BEAT_MAX}</button></div>
+    </div>`;
+}
+function beatsHtml() {
+  const mine = (S.empire && S.empire.beats) || [];
+  return `<h2>🎛️ Beatmakers maison</h2><p class="muted" style="margin:0">Chaque beatmaker améliore la qualité de tous les sons du label (bonus en plus s'il colle au style de l'artiste) et accélère le studio. ${BEAT_MAX} maximum.</p>
+    <div class="card mt12">${BEATS.map(b => { const on = mine.includes(b.k); return `<div class="uprow"><div class="ic">${b.e}</div><div class="ut"><b>${b.n}</b><small>+${b.q} qualité (+3 en ${b.styles.join(", ")}) · +${Math.round(b.sp * 100)} % de sons · ${fmtE(b.sal)}/sem</small></div>${on ? `<button class="btn sm danger" data-act="beat" data-v="${b.k}">Libérer</button>` : `<button class="btn sm pri" data-act="beat" data-v="${b.k}" ${mine.length >= BEAT_MAX || S.label.cash < b.sal * 8 ? "disabled" : ""}>Signer · ${fmtE(b.sal * 8)}</button>`}</div>`; }).join("")}</div>`;
+}
+
+// ---------- Victoires (fin d'année) & score d'héritage
+function computeVictoires(year) {
+  const pickW = list => { const ws = [5, 3, 2, 1.5, 1].slice(0, list.length); let t = Math.random() * ws.reduce((a, b) => a + b, 0); for (let i = 0; i < list.length; i++) { t -= ws[i]; if (t <= 0) return i; } return 0; };
+  const cats = [];
+  const art = Object.entries(S.yearStats || {}).filter(([id]) => DB[id]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => ({ aid: id, t: A(id).name }));
+  if (art.length) cats.push({ n: "Artiste de l'année", e: "👑", nom: art });
+  const alb = (S.yearRel || []).filter(x => x.type === "album" && DB[x.aid]).map(x => Object.assign({}, x, { sc: x.w1 * (x.press ? 0.6 + x.press / 15 : 1) })).sort((a, b) => b.sc - a.sc).slice(0, 5);
+  if (alb.length) cats.push({ n: "Album de l'année", e: "💿", nom: alb.map(x => ({ aid: x.aid, t: `« ${x.t} »` })) });
+  const sgl = (S.yearRel || []).filter(x => x.type === "single" && DB[x.aid]).sort((a, b) => b.w1 - a.w1).slice(0, 5);
+  if (sgl.length) cats.push({ n: "Single de l'année", e: "🎵", nom: sgl.map(x => ({ aid: x.aid, t: `« ${x.t} »` })) });
+  const start = S.popYear || {};
+  const rev = Object.keys(S.w).filter(id => DB[id] && start[id] !== undefined && start[id] < 65).map(id => [id, S.w[id].pop - start[id]]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (rev.length) cats.push({ n: "Révélation de l'année", e: "🚀", nom: rev.map(([id]) => ({ aid: id, t: A(id).name })) });
+  let pts = 0, wins = 0, noms = 0;
+  cats.forEach(c => {
+    c.win = pickW(c.nom);
+    c.nom.forEach((x, i) => {
+      if (W(x.aid) && W(x.aid).owner === "me") {
+        noms++; pts += 2;
+        if (i === c.win) { wins++; pts += 10; const r = rosterOf(x.aid); if (r) r.morale = clamp(r.morale + 20, 0, 100); W(x.aid).hype = clamp(W(x.aid).hype + 15, 0, 100); }
+      }
+    });
+  });
+  S.prestige = (S.prestige || 0) + pts;
+  S.stats.victories = (S.stats.victories || 0) + wins;
+  S.label.rep = clamp(S.label.rep + wins * 1 + noms * 0.2, 0, 100);
+  S.yearRel = [];
+  if (wins) news("🏆", `${S.label.name} remporte ${wins} Victoire(s) en ${year} !`);
+  return { year, cats, pts, wins, noms };
+}
+function victoiresHtml(res) {
+  return `<div class="center"><div class="tag gold" style="margin-bottom:8px">CÉRÉMONIE ${res.year}</div><h2>🏆 Les Victoires du rap</h2>
+    <p class="muted" style="margin:4px 0 0">${res.wins ? `${res.wins} trophée(s) pour ${esc(S.label.name)} !` : res.noms ? `${res.noms} nomination(s) pour ${esc(S.label.name)}.` : "Aucune nomination pour ton label cette année."} Prestige +${res.pts}</p></div>
+    ${res.cats.map(c => `<div class="card mt12"><b>${c.e} ${c.n}</b><div class="noms">${c.nom.map((x, i) => `<div class="nom ${i === c.win ? "win" : ""} ${W(x.aid) && W(x.aid).owner === "me" ? "mine" : ""}">${portrait(x.aid)}<div><b>${esc(x.t)}</b><small>${esc(A(x.aid).name)}${W(x.aid) && W(x.aid).owner === "me" ? " · " + esc(S.label.name) : ""}</small></div>${i === c.win ? "<span>🏆</span>" : ""}</div>`).join("")}</div></div>`).join("")}
+    <button class="btn pri block mt12" data-act="closesheet">Continuer</button>`;
+}
+function legacyScore() {
+  const st = S.stats;
+  const parts = [
+    ["Prestige (Victoires)", (S.prestige || 0) * 100],
+    ["Certifications", st.certs * 15],
+    ["Meilleur classement", Math.max(0, 101 - Math.min(st.bestRank, 101)) * 25],
+    ["N°1 du classement", (st.n1 || 0) * 300],
+    ["Réputation", Math.round(S.label.rep) * 40],
+    ["Trésorerie", Math.round(Math.log10(Math.max(1, S.label.cash)) * 400)],
+    ["Empire (salle, festival)", ((S.empire && S.empire.venue) ? 1500 : 0) + ((S.empire && S.empire.festival) ? 2500 : 0)]
+  ];
+  return { total: parts.reduce((t, x) => t + x[1], 0), parts };
+}
+function finalHtml() {
+  const sc = legacyScore();
+  let best = 0; try { best = +localStorage.getItem("rapmanager:best") || 0; if (sc.total > best) localStorage.setItem("rapmanager:best", sc.total); } catch (e) {}
+  S.finalScore = sc.total;
+  return `<div class="center"><div class="tag gold" style="margin-bottom:8px">10 ANS DE ${esc(S.label.name.toUpperCase())}</div><h2>👑 Ton héritage</h2>
+    <div class="big num grad-text" style="font-size:44px;font-weight:900">${fmtN(sc.total)}</div><p class="muted">points${sc.total > best ? " · nouveau record !" : best ? " · record : " + fmtN(best) : ""}</p></div>
+    <div class="card">${sc.parts.map(([n, v]) => `<div class="flex between mt8"><span class="muted">${n}</span><b class="num">${fmtN(v)}</b></div>`).join("")}</div>
+    <p class="muted center" style="font-size:12.5px">La partie continue : tu peux encore améliorer ton héritage.</p>
+    <button class="btn pri block mt12" data-act="closesheet">Continuer en mode libre</button>`;
+}
+
+function calHtml() {
+  const items = (S.planned || []).map(x => ({ week: x.week, mine: 1, t: x.title, aid: x.aid, type: x.type }))
+    .concat((S.cal || []).filter(c => !c.done && c.week >= S.week).map(c => ({ week: c.week, mine: 0, t: c.title, aid: c.aid, lab: c.lab })))
+    .filter(x => x.week <= S.week + 16).sort((x, y) => x.week - y.week);
+  return `<h3 class="sec">📅 Calendrier <span class="muted">${items.length}</span></h3>
+    <div class="card cal">${items.map(x => `<div class="calrow ${x.mine ? "mine" : ""}"><span class="cw">${dateLbl(x.week)}</span><span class="ct"><b>« ${esc(x.t)} »</b><small>${esc(A(x.aid).name)} · ${x.mine ? esc(S.label.name) : esc(labelOf(x.lab) ? labelOf(x.lab).name : "")}</small></span><span>${x.mine ? "📅" : "⚔️"}</span></div>`).join("") || `<p class="muted" style="margin:0;font-size:13px">Rien d'annoncé pour l'instant. Les labels rivaux annoncent leurs gros albums quelques semaines à l'avance.</p>`}</div>`;
 }
 
 // ---------- Mercato
@@ -1206,7 +1373,7 @@ function scrMarket() {
       return `<div class="card tap ${locked ? "locked" : ""}" data-act="profile" data-id="${a.id}"><div class="artist">
         ${portrait(a.id)}
         <div class="info"><b>${esc(a.name)}</b><span>${a.style} · ${esc(a.city)} · ${a.real ? genLabel(a.debut) : "Talent fictif"}</span>
-          ${locked ? `${a.prom ? `<div class="tags">${PROM_TAG}</div>` : ""}<div class="lockline">🔒 Réputation ${need} requise</div>` : `<div class="tags">${w.owner && w.owner !== "me" && labelOf(w.owner) ? `<span class="tag lab" style="--lc:${labelOf(w.owner).col}">🏷️ ${esc(labelOf(w.owner).name)}</span>` : ""}${a.prom ? PROM_TAG : ""}<span class="tag">Pop ${Math.round(w.pop)}</span><span class="tag">#${S.ranks[a.id]}</span><span class="tag">${String(a.rate).replace(".", ",")}/an</span>${!a.real ? `<span class="tag green">Potentiel ${w.pot >= 85 ? "★★★" : w.pot >= 72 ? "★★" : "★"}</span>` : ""}</div>`}</div>
+          ${locked ? `${a.prom ? `<div class="tags">${PROM_TAG}</div>` : ""}<div class="lockline">🔒 Réputation ${need} requise</div>` : `<div class="tags">${w.owner && w.owner !== "me" && labelOf(w.owner) ? `<span class="tag lab" style="--lc:${labelOf(w.owner).col}">🏷️ ${esc(labelOf(w.owner).name)}</span>` : ""}${a.prom ? PROM_TAG : ""}<span class="tag">Pop ${Math.round(w.pop)}</span><span class="tag">#${S.ranks[a.id]}</span><span class="tag">${String(a.rate).replace(".", ",")}/an</span>${!a.real ? `<span class="tag green">${(w.scout || 0) >= 1 ? "Potentiel " + (w.pot >= 85 ? "★★★" : w.pot >= 72 ? "★★" : "★") : "Potentiel ?"}</span>` : ""}</div>`}</div>
         <div class="right"><b class="num">${fmtE(priceFor(a.id))}</b><small>${w.owner && w.owner !== "me" ? "rachat" : "avance"}</small></div>
       </div></div>`;
     }).join("") || `<div class="empty"><div class="e">🔍</div>Aucun artiste ne correspond.<br><button class="btn mt12" data-act="mreset">Réinitialiser les filtres</button></div>`}</div>
@@ -1342,13 +1509,30 @@ function flushModals() {
     openSheet(`<div class="center"><div class="tag gold" style="margin-bottom:10px">SUCCÈS DÉBLOQUÉ</div><div style="font-size:60px;line-height:1.1">${a.icon || "🏆"}</div>
       <h2>${esc(a.title)}</h2><p class="muted">${esc(a.desc || "")}</p>${a.reward ? `<p class="up" style="font-weight:800;font-size:18px">+${fmtE(a.reward)}</p>` : ""}
       <div class="row-btns"><button class="btn" data-act="achlist">Voir tous les succès</button><button class="btn pri" data-act="closesheet">Stylé</button></div></div>`);
+  } else if (m.type === "victoires") {
+    if (!m.res || !m.res.cats.length) return flushModals();
+    SFX.play(m.res.wins ? "achievement" : "notification-gentle-bell"); if (m.res.wins) confetti();
+    openSheet(victoiresHtml(m.res));
+  } else if (m.type === "final") {
+    SFX.play("achievement"); confetti();
+    openSheet(finalHtml());
+  } else if (m.type === "festival") {
+    SFX.play("achievement"); confetti();
+    const head = S.roster.slice().sort((x, y) => W(y.id).pop - W(x.id).pop)[0];
+    openSheet(`${head ? `<div class="scene"><canvas class="px" data-scene="${head.id}" data-kind="concert"></canvas><span class="lbl"><i style="background:var(--gold)"></i>Festival ${curYear()}</span></div>` : ""}
+      <h2 class="mt12">🎪 Festival ${esc(S.label.name)} ${curYear()}</h2>
+      <div class="card"><div class="flex between"><span class="muted">Festivaliers</span><b class="num">${fmtN(m.att)}</b></div>
+      <div class="flex between mt8"><span class="muted">Billetterie (part du label)</span><b class="num up">+${fmtE(m.rev)}</b></div>
+      <div class="flex between mt8"><span class="muted">Organisation</span><b class="num down">−${fmtE(m.cost)}</b></div></div>
+      <div class="card evres"><p style="margin:0">Tout le roster gagne +15 de hype et +8 de moral. Réputation +1,5.</p></div>
+      <button class="btn pri block mt12" data-act="closesheet">Continuer</button>`);
   } else if (m.type === "bilan") {
     const rel = S.releases.find(x => x.id === m.id); if (!rel) return flushModals();
     const ratio = (rel.w1 || rel.cur) / Math.max(1, rel.forecast || 1);
     SFX.play(ratio >= 1 ? "success-warm-chime" : "notification-gentle-bell");
     openSheet(bilanHtml(rel));
   } else if (m.type === "show") {
-    const x = m.res, v = VENUES.find(y => y.k === x.venue), a = A(x.id);
+    const x = m.res, v = venuesFor().find(y => y.k === x.venue), a = A(x.id);
     const full = x.fill >= 0.97;
     SFX.play(full ? "achievement" : x.fill < 0.5 ? "error-soft-thud" : "success-subtle-ping"); if (full) confetti();
     openSheet(`<div class="scene"><canvas class="px" data-scene="${x.id}" data-kind="concert"></canvas><span class="lbl"><i style="background:var(--gold)"></i>${esc(v.n)}</span></div>
@@ -1374,13 +1558,15 @@ function flushModals() {
 }
 
 // ---------- fiche artiste (roster)
+const ATABS = [["profil", "Profil"], ["carriere", "Carrière"], ["business", "Live & biz"], ["relation", "Relation"]];
 function artistHtml(id) {
   const r = rosterOf(id), a = A(id), w = W(id);
+  const tab = VIEW.atab || "profil";
   const left = r.contract.end - S.week;
   const disco = S.releases.filter(x => x.aid === id).sort((x, y) => y.week - x.week);
-  return `<div class="foldable"><div class="scene"><canvas class="px" data-scene="${id}" data-kind="${r.act}"></canvas><span class="lbl ${r.act}"><i></i>${ACTS[r.act].lbl}</span></div>
-    <div class="flex between mt12"><h2>${esc(a.name)}</h2><span class="tag acc num" style="font-size:13px">#${S.ranks[id]} live</span></div>
-    <div class="tags">${a.prom ? PROM_TAG : ""}<span class="tag">${a.style}</span><span class="tag">${esc(a.city)}</span><span class="tag">${a.real ? genLabel(a.debut) + " · depuis " + a.debut : "Talent fictif"}</span></div>
+  const C = r.contract;
+  let body = "";
+  if (tab === "profil") body = `
     <div class="statgrid">
       <div><small>Popularité</small><b class="num">${w.pop.toFixed(1)}</b></div>
       <div><small>Plume</small><b class="num">${Math.round(w.plume)}</b></div>
@@ -1389,14 +1575,19 @@ function artistHtml(id) {
       <div><small>Envie</small><b class="num">${a.envie}</b></div>
       <div><small>Ego</small><b class="num">${a.ego}</b></div>
     </div>
-    <div class="bars mt12">${bar("Énergie", r.energy, eCol(r.energy))}${bar("Moral", r.morale, eCol(r.morale))}${bar("Hype", w.hype, "var(--accent)")}${bar("Fidélité", r.loyalty ?? 50, "var(--accent2)")}${bar("Potentiel", w.pot, "var(--gold)")}</div>
-    ${wishCard(id)}
+    <div class="bars mt12">${bar("Énergie", r.energy, eCol(r.energy))}${bar("Moral", r.morale, eCol(r.morale))}${bar("Hype", w.hype, "var(--accent)")}${bar("Potentiel", w.pot, "var(--gold)")}</div>
     <h3 class="sec">Activité</h3>
     <div class="seg" style="margin-top:0">${Object.keys(ACTS).map(k => `<button class="${r.act === k ? "on" : ""}" data-act="setact" data-id="${id}" data-v="${k}" data-sheet="1"><span class="e">${ACTS[k].e}</span>${ACTS[k].n}</button>`).join("")}</div>
-    ${showsHtml(id)}
-    ${mediaHtml(id)}
-    ${giftsHtml(id)}
-    ${devHtml(id)}
+    ${devHtml(id)}`;
+  else if (tab === "carriere") body = `
+    <div class="row-btns" style="margin-top:4px"><button class="btn pri" data-act="newsingle" data-id="${id}">🎵 Single</button><button class="btn" data-act="newrel" data-id="${id}">💿 EP / Album</button></div>
+    <h3 class="sec">Contrat</h3>
+    <div class="card"><div class="flex between"><span class="muted">Fin</span><b>${dateLbl(C.end)} (${Math.max(0, Math.ceil(left / 4.33))} mois)</b></div>
+    <div class="flex between mt8"><span class="muted">Royalties artiste</span><b>${C.royalty}%</b></div>
+    ${C.albums ? `<div class="flex between mt8"><span class="muted">Albums dus</span><b>${Math.min(C.delivered || 0, C.albums)} / ${C.albums} livrés</b></div>` : ""}
+    <div class="flex between mt8"><span class="muted">Contrat 360</span><b>${C.d360 ? "Oui (concerts et merch partagés)" : "Non"}</b></div>
+    <div class="flex between mt8"><span class="muted">Clause de départ</span><b>${C.clause ? fmtE(C.clause) : "Aucune"}</b></div>
+    <div class="flex between mt8"><span class="muted">Sons en stock</span><b>${r.tracks.length} · qualité moy. ${r.tracks.length ? Math.round(r.tracks.reduce((t, x) => t + x.q, 0) / r.tracks.length) : "—"}</b></div></div>
     <h3 class="sec">Limites & planning</h3>
     <div class="card">
       <div class="switch"><span>Pilote automatique<small>Studio → promo → scène, repos sous la limite d'énergie</small></span><button class="tg ${r.auto ? "on" : ""}" data-act="auto" data-id="${id}"></button></div>
@@ -1405,13 +1596,31 @@ function artistHtml(id) {
       <div class="field"><label>Stock de sons visé (auto) <b class="num" id="lv-stock">${r.lim.stock}</b></label><input type="range" min="2" max="30" step="1" value="${r.lim.stock}" data-input="lim" data-id="${id}" data-k="stock"></div>
       <p class="muted" style="font-size:12px;margin:10px 0 0">Rythme naturel de ${esc(a.name)} : ~${maxProj(id)} projet(s)/an. ${S.settings.realistic ? "Au-delà, son moral et la qualité baissent." : ""}</p>
     </div>
-    <h3 class="sec">Contrat</h3>
-    <div class="card"><div class="flex between"><span class="muted">Fin</span><b>${dateLbl(r.contract.end)} (${Math.max(0, Math.ceil(left / 4.33))} mois)</b></div>
-    <div class="flex between mt8"><span class="muted">Royalties artiste</span><b>${r.contract.royalty}%</b></div>
-    <div class="flex between mt8"><span class="muted">Sons en stock</span><b>${r.tracks.length} · qualité moy. ${r.tracks.length ? Math.round(r.tracks.reduce((s, t) => s + t.q, 0) / r.tracks.length) : "—"}</b></div></div>
-    ${disco.length ? `<h3 class="sec">Discographie</h3><div class="card">${disco.map(x => { const c = certOf(x); return `<div class="feed-item"><div class="ic">${x.type === "album" ? "💿" : x.type === "ep" ? "📀" : "🎵"}</div><div style="flex:1"><p><b>${esc(x.title)}</b> ${c ? `<span class="cert ${c.cls}">${c.name}</span>` : ""}</p><small>${TYPES[x.type].n} · ${dateLbl(x.week)} · ${fmtN(x.total)} ${x.unit === "streams" ? "streams" : "ventes"}</small></div></div>`; }).join("")}</div>` : ""}
-    <div class="row-btns"><button class="btn pri" data-act="newsingle" data-id="${id}">🎵 Single</button><button class="btn" data-act="newrel" data-id="${id}">💿 EP / Album</button></div>
-    <button class="btn danger block mt8" data-act="fire" data-id="${id}">Rompre le contrat (${fmtE(Math.round(price(id) * 0.25))})</button></div>`;
+    ${disco.length ? `<h3 class="sec">Discographie</h3><div class="card">${disco.map(x => { const c = certOf(x); return `<div class="feed-item"><div class="ic">${x.type === "album" ? "💿" : x.type === "ep" ? "📀" : "🎵"}</div><div style="flex:1"><p><b>${esc(x.title)}</b> ${c ? `<span class="cert ${c.cls}">${c.name}</span>` : ""}</p><small>${TYPES[x.type].n} · ${dateLbl(x.week)} · ${fmtN(x.total)} ${x.unit === "streams" ? "streams" : "ventes"}${x.press ? " · presse " + String(x.press).replace(".", ",") + "/10" : ""}</small></div></div>`; }).join("")}</div>` : ""}
+    <button class="btn danger block mt12" data-act="fire" data-id="${id}">Rompre le contrat (${fmtE(Math.round(price(id) * 0.25))})</button>`;
+  else if (tab === "business") body = `${showsHtml(id)}${merchHtml(id)}${mediaHtml(id)}`;
+  else body = `${wishCard(id)}
+    <div class="bars mt12">${bar("Fidélité", r.loyalty ?? 50, "var(--accent2)")}${bar("Moral", r.morale, eCol(r.morale))}</div>
+    <p class="muted" style="font-size:12.5px">La fidélité compte aux renouvellements, face aux labels rivaux et quand il traverse une mauvaise passe.</p>
+    ${giftsHtml(id)}`;
+  return `<div class="foldable"><div class="scene"><canvas class="px" data-scene="${id}" data-kind="${r.act}"></canvas><span class="lbl ${r.act}"><i></i>${ACTS[r.act].lbl}</span></div>
+    <div class="flex between mt12"><h2>${esc(a.name)}</h2><span class="flex" style="gap:5px"><span class="tag gold num">${ovr(id)}</span><span class="tag acc num" style="font-size:13px">#${S.ranks[id]} live</span></span></div>
+    <div class="tags">${a.prom ? PROM_TAG : ""}<span class="tag">${a.style}</span><span class="tag">${esc(a.city)}</span><span class="tag">${a.real ? genLabel(a.debut) + " · depuis " + a.debut : "Talent fictif"}</span>${r.wish ? `<span class="tag pink">💭 Demande</span>` : ""}</div>
+    <div class="seg atabs">${ATABS.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-act="atab" data-id="${id}" data-v="${k}">${l}${k === "relation" && r.wish ? " 💭" : ""}</button>`).join("")}</div>
+    ${body}</div>`;
+}
+
+// ---------- Merch
+const MERCH_BATCH = [[1000, 12000], [5000, 55000], [20000, 200000]];
+const merchDemand = id => 15 * Math.exp(W(id).pop / 16) * (0.5 + W(id).hype / 100);
+function merchHtml(id) {
+  const r = rosterOf(id), m = r.merch || { stock: 0, sold: 0 };
+  return `<h3 class="sec">👕 Merch</h3><div class="card">
+    <div class="flex between"><span class="muted">Stock</span><b class="num">${fmtN(m.stock)} articles</b></div>
+    <div class="flex between mt8"><span class="muted">Ventes estimées</span><b class="num">~${fmtN(merchDemand(id))} / sem.</b></div>
+    <div class="flex between mt8"><span class="muted">Vendus au total</span><b class="num">${fmtN(m.sold)}</b></div>
+    <div class="row-btns">${MERCH_BATCH.map(([n, c]) => `<button class="btn sm" data-act="merch" data-id="${id}" data-v="${n}" ${S.label.cash < c ? "disabled" : ""}>+${fmtN(n)} · ${fmtE(c)}</button>`).join("")}</div>
+    <p class="muted" style="font-size:12px;margin:10px 0 0">Vendu 35 € pièce (${r.contract.d360 ? "100 % pour le label, contrat 360" : "70 % pour le label"}). Le stock invendu perd 1 % de valeur par semaine : ne commande pas trop.</p></div>`;
 }
 
 // ---------- développement (améliorations)
@@ -1438,7 +1647,7 @@ function profileHtml(id) {
   const a = A(id), w = W(id);
   const need = repNeeded(id), locked = S.label.rep < need;
   const cool = w.cool > S.week;
-  const N = window.__neg && window.__neg.id === id ? window.__neg : (window.__neg = { id, advance: priceFor(id), royalty: royaltyDemand(id), years: 2,
+  const N = window.__neg && window.__neg.id === id ? window.__neg : (window.__neg = { id, advance: priceFor(id), royalty: royaltyDemand(id), years: 2, albums: 2, d360: false, clause: 2,
     rival: w.owner == null && w.pop >= 22 && S.labels && Math.random() < 0.4 ? { lab: pickR(S.labels).id, bid: Math.round(priceFor(id) * rnd(1.08, 1.45) / 500) * 500 } : null });
   const ownerLab = w.owner && w.owner !== "me" ? labelOf(w.owner) : null;
   const p = acceptChance(id, N);
@@ -1448,13 +1657,13 @@ function profileHtml(id) {
     <div class="tags">${a.prom ? PROM_TAG : ""}<span class="tag">${a.style}</span><span class="tag">${esc(a.city)}</span>${a.real ? `<span class="tag">Depuis ${a.debut}</span>` : `<span class="tag green">Fictif</span>`}</div>
     <div class="statgrid">
       <div><small>Popularité</small><b class="num">${w.pop.toFixed(1)}</b></div>
-      <div><small>Plume</small><b class="num">${Math.round(w.plume)}</b></div>
-      <div><small>Hit</small><b class="num">${Math.round(w.hit)}</b></div>
+      <div><small>Plume</small><b class="num">${hidden(id) ? "?" : Math.round(w.plume)}</b></div>
+      <div><small>Hit</small><b class="num">${hidden(id) ? "?" : Math.round(w.hit)}</b></div>
       <div><small>Rythme</small><b class="num">${String(a.rate).replace(".", ",")}<span class="muted" style="font-size:11px">/an</span></b>${a.projects ? `<div class="muted" style="font-size:10.5px">${a.projects} projets</div>` : ""}</div>
-      <div><small>Envie</small><b class="num">${a.envie}</b></div>
+      <div><small>Envie</small><b class="num">${hidden(id) ? "?" : a.envie}</b></div>
       <div><small>Ego</small><b class="num">${a.ego}</b></div>
     </div>
-    ${!a.real ? `<div class="bars mt12">${bar("Potentiel", w.pot, "var(--gold)")}</div>` : ""}
+    ${!a.real ? scoutHtml(id) : ""}
     ${ownerLab ? `<div class="card mt12 rivalcard" style="--lc:${ownerLab.col}"><b>🏷️ Sous contrat chez ${esc(ownerLab.name)}</b><p class="muted" style="font-size:12.5px;margin:4px 0 0">Jusqu'à ${dateLbl(w.cEnd || S.week)}. Pour le signer, il faut racheter son contrat : avance ×1,7.</p></div>` : ""}
     ${N.rival && !ownerLab ? `<div class="card mt12 rivalcard" style="--lc:${labelOf(N.rival.lab).col}"><b>⚔️ ${esc(labelOf(N.rival.lab).name)} est sur le coup</b><p class="muted" style="font-size:12.5px;margin:4px 0 0">Ils lui proposent ${fmtE(N.rival.bid)} d'avance. Fais mieux, sinon il risque de signer chez eux.</p></div>` : ""}
     <h3 class="sec">Négociation</h3>
@@ -1465,10 +1674,26 @@ function profileHtml(id) {
         <div class="field" style="margin-top:0"><label>Avance à la signature <b class="num" id="nv-advance">${fmtE(N.advance)}</b></label><input type="range" min="${Math.round(priceFor(id) * 0.3)}" max="${Math.round(Math.max(priceFor(id) * 2, N.rival ? N.rival.bid * 1.4 : 0))}" step="${Math.max(500, Math.round(priceFor(id) / 100))}" value="${N.advance}" data-input="neg" data-k="advance"></div>
         <div class="field"><label>Royalties artiste <b class="num" id="nv-royalty">${N.royalty}%</b></label><input type="range" min="5" max="60" step="1" value="${N.royalty}" data-input="neg" data-k="royalty"></div>
         <div class="field"><label>Durée <b class="num" id="nv-years">${N.years} an(s)</b></label><input type="range" min="1" max="5" step="1" value="${N.years}" data-input="neg" data-k="years"></div>
+        <div class="field"><label>Albums dus <b class="num" id="nv-albums">${N.albums}</b></label><input type="range" min="0" max="4" step="1" value="${N.albums}" data-input="neg" data-k="albums"></div>
+        <div class="field"><label>Clause de départ <b class="num" id="nv-clause">${N.clause ? "×" + N.clause + " (" + fmtE(price(id) * N.clause) + ")" : "Aucune"}</b></label><input type="range" min="0" max="4" step="1" value="${N.clause}" data-input="neg" data-k="clause"></div>
+        <div class="switch"><span>Contrat 360<small>Le label touche aussi sur les concerts et le merch</small></span><button class="tg ${N.d360 ? "on" : ""}" data-act="neg360"></button></div>
         <div class="field"><label>Chances d'accepter <b class="num" id="nv-p">${Math.round(p * 100)}%</b></label><div class="meter"><i id="nv-m" style="width:${p * 100}%"></i></div></div>
         <p class="muted" style="font-size:12px;margin:10px 0 0">Demande : ${fmtE(priceFor(id))} d'avance${ownerLab ? " (rachat inclus)" : ""} · ${royaltyDemand(id)}% de royalties.</p>
       </div>
       <button class="btn pri block mt12" data-act="sign" data-id="${id}" ${S.label.cash < N.advance ? "disabled" : ""}>${S.label.cash < N.advance ? "Fonds insuffisants" : "Proposer le contrat"}</button>`}`;
+}
+
+// stats cachées tant qu'un talent fictif n'a pas été observé
+const hidden = id => !A(id).real && (W(id).scout || 0) < 2 && W(id).owner !== "me";
+function scoutHtml(id) {
+  const w = W(id), lv = w.scout || 0;
+  const lo = Math.max(30, Math.round((w.pot - 9 - (w.pot % 3)) / 5) * 5), hi = Math.min(99, lo + 15);
+  return `<h3 class="sec">🔎 Scouting</h3><div class="card">
+    <div class="flex between"><span class="muted">Potentiel</span><b class="num">${lv >= 2 ? w.pot : lv === 1 ? lo + "–" + hi : "?"}</b></div>
+    ${lv >= 2 ? `<div class="bars mt8">${bar("Potentiel", w.pot, "var(--gold)")}</div>` : ""}
+    <p class="muted" style="font-size:12px;margin:8px 0 0">${lv === 0 ? "Un talent prometteur… ou un feu de paille ? Envoie quelqu'un l'observer avant de signer." : lv === 1 ? "Le recruteur donne une fourchette. Une observation complète révèle tout." : "Observation complète : tu connais son vrai niveau."}</p>
+    ${lv < 2 ? `<div class="row-btns">${lv < 1 ? `<button class="btn sm" data-act="scout" data-id="${id}" data-v="1" ${S.label.cash < 2000 ? "disabled" : ""}>Recruteur · 2 k€</button>` : ""}<button class="btn sm pri" data-act="scout" data-id="${id}" data-v="2" ${S.label.cash < 8000 ? "disabled" : ""}>Observation complète · 8 k€</button></div>` : ""}
+  </div>`;
 }
 
 function renewHtml(id) {
@@ -1563,6 +1788,9 @@ function relHtml() {
     <h3 class="sec">Promo</h3>
     <div class="opt-grid" style="grid-template-columns:repeat(5,1fr)">${PROMOS.map((p, i) => `<button class="opt ${R.promo === i ? "on" : ""}" data-act="rel-promo" data-v="${i}" style="padding:10px 2px" ${S.label.cash < promoCost(i, R.aid) ? "disabled" : ""}><b style="font-size:12px">${p.n}</b><small>${p.c ? fmtE(promoCost(i, R.aid)) : "0 €"}</small></button>`).join("")}</div>
     ${feats.length ? `<h3 class="sec">Featuring du label</h3><div class="chips"><button class="chip ${!R.feat ? "on" : ""}" data-act="rel-feat" data-v="">Aucun</button>${feats.map(x => `<button class="chip ${R.feat === x.id ? "on" : ""}" data-act="rel-feat" data-v="${x.id}">${esc(A(x.id).name)}</button>`).join("")}</div>` : ""}
+    <h3 class="sec">📅 Date de sortie</h3>
+    <div class="wrapchips">${[0, 1, 2, 3, 4, 6, 8].map(k => { const wk = S.week + k; const atk = (S.cal || []).filter(c => c.week === wk && !c.done); return `<button class="chip ${(R.when || 0) === k ? "on" : ""}" data-act="rel-when" data-v="${k}">${k ? dateLbl(wk) : "Maintenant"}${atk.length ? " ⚔️" : ""}</button>`; }).join("")}</div>
+    ${(S.cal || []).filter(c => !c.done && c.week >= S.week && c.week <= S.week + 8).length ? `<div class="card mt8 cal">${(S.cal || []).filter(c => !c.done && c.week >= S.week && c.week <= S.week + 8).sort((x, y) => x.week - y.week).map(c => `<div class="flex between"><span>⚔️ ${dateLbl(c.week)}</span><span><b>${esc(A(c.aid).name)}</b> <small class="muted">${esc(labelOf(c.lab) ? labelOf(c.lab).name : "")} · pop ${Math.round(W(c.aid).pop)}</small></span></div>`).join("")}<p class="muted" style="font-size:12px;margin:8px 0 0">Sortir la même semaine qu'une grosse sortie = face-à-face (−20 % de ventes). Annoncer à l'avance fait monter la hype.</p></div>` : `<p class="muted" style="font-size:12px;margin:6px 2px 0">Annoncer ta sortie à l'avance fait monter la hype chaque semaine.</p>`}
     <h3 class="sec">Titre</h3>
     <div class="flex"><input class="text" value="${esc(R.title)}" maxlength="40" data-input="reltitle"><button class="iconbtn" style="height:48px;width:48px" data-act="rel-rnd">🎲</button></div>
     <div class="card mt16">
@@ -1580,7 +1808,7 @@ function relHtml() {
       ${over ? `<p style="color:var(--red);font-size:12.5px;margin:10px 0 0">⛔ Limite de ${r.lim.maxYear} projet(s)/an atteinte (modifiable dans la fiche).</p>` : ""}
       ${!enough ? `<p style="color:var(--orange);font-size:12.5px;margin:10px 0 0">Choisis entre ${T.min} et ${T.max} sons${r.tracks.length < T.min ? ` : envoie ${esc(a.name)} au studio` : ""}.</p>` : ""}
     </div>
-    <button class="btn pri block mt12" data-act="rel-go" ${!enough || over || S.label.cash < pcost ? "disabled" : ""}>🚀 Sortir « ${esc(R.title)} »</button>`;
+    <button class="btn pri block mt12" data-act="rel-go" ${!enough || over || S.label.cash < pcost ? "disabled" : ""}>${R.when ? "📅 Programmer pour " + dateLbl(S.week + R.when) : "🚀 Sortir « " + esc(R.title) + " »"}</button>`;
 }
 
 function doRelease() {
@@ -1594,26 +1822,38 @@ function doRelease() {
   if (a.ego > 70 && R.promo === 0) r.morale = clamp(r.morale - 8, 0, 100);
   r.tracks = r.tracks.filter(t => !R.sel.includes(t.id));
   S.label.cash -= promoCost(R.promo, R.aid);
-  const boost = etbBoost(R.aid);
-  const rel = createRelease({ owner: "me", aid: R.aid, type: R.type, q, promo: R.promo, feat: R.feat || null, title: R.title, extra: (1 + P.nSingles * 0.05) * boost * P.mult });
-  rel.singlesIn = P.nSingles; rel.coh = P.coh; rel.theme = P.th.n; rel.forecast = R.fc;
-  rel.press = +clamp(P.press + rnd(-0.8, 0.8), 1, 10).toFixed(1);
-  rel.lead = P.lead ? tTitle(P.lead) : ""; rel.topTrack = tTitle(P.used.slice().sort((x, y) => y.q - x.q)[0]);
-  rel.cohLines = P.lines;
+  const plan = { aid: R.aid, type: R.type, q, promo: R.promo, feat: R.feat || null, title: R.title, mult: P.mult, nSingles: P.nSingles, coh: P.coh, theme: P.th.n,
+    press: P.press, lead: P.lead ? tTitle(P.lead) : "", top: tTitle(P.used.slice().sort((x, y) => y.q - x.q)[0]), lines: P.lines, fc: R.fc, week: S.week + (R.when || 0), wait: R.when || 0 };
+  closeSheet(true);
+  if (!plan.wait) performRelease(plan);
+  else {
+    S.planned = (S.planned || []).concat(plan);
+    news("📅", `${a.name} annonce ${R.type === "album" ? "l'album" : "l'EP"} « ${plan.title} » pour ${dateLbl(plan.week)}.`);
+    save(); SFX.play("confirm-unlock"); TAB = "releases"; render();
+    toast(`« ${plan.title} » programmé pour ${dateLbl(plan.week)}. La hype monte d'ici là.`, "📅");
+  }
+  tutEvent("release");
+}
+function performRelease(plan) {
+  const r = rosterOf(plan.aid), w = W(plan.aid), a = A(plan.aid);
+  if (!r) return;
+  const boost = etbBoost(plan.aid);
+  const rel = createRelease({ owner: "me", aid: plan.aid, type: plan.type, q: plan.q, promo: plan.promo, feat: plan.feat && rosterOf(plan.feat) ? plan.feat : null, title: plan.title, extra: (1 + plan.nSingles * 0.05) * boost * plan.mult });
+  rel.singlesIn = plan.nSingles; rel.coh = plan.coh; rel.theme = plan.theme; rel.forecast = plan.fc;
+  rel.press = +clamp(plan.press + rnd(-0.8, 0.8), 1, 10).toFixed(1);
+  rel.lead = plan.lead; rel.topTrack = plan.top; rel.cohLines = plan.lines; rel.planned = plan.wait || 0;
   w.hype = clamp(w.hype + (rel.press - 5) * 3, 0, 100);
   if (boost > 1) { rel.etbBoost = Math.round((boost - 1) * 100); w.etb = null; }
-  if (R.feat) { const fr = rosterOf(R.feat); if (fr) fr.energy = clamp(fr.energy - 5, 0, 100); }
+  if (plan.feat) { const fr = rosterOf(plan.feat); if (fr) fr.energy = clamp(fr.energy - 5, 0, 100); }
   S.releases.push(rel); r.rel.push(S.week); S.stats.releases++;
+  if (plan.type === "album") r.contract.delivered = (r.contract.delivered || 0) + 1;
   r.morale = clamp(r.morale + 6, 0, 100);
-  news("💿", `${a.name} sort ${R.type === "album" ? "l'album" : "l'EP"} « ${rel.title} » (${P.th.n}, presse ${String(rel.press).replace(".", ",")}/10).`);
+  news("💿", `${a.name} sort ${plan.type === "album" ? "l'album" : "l'EP"} « ${rel.title} » (${plan.theme}, presse ${String(rel.press).replace(".", ",")}/10).`);
   checkObjectives();
-  save();
-  closeSheet(true);
-  SFX.play("whoosh-short");
-  TAB = "releases";
-  render();
-  toast(`« ${rel.title} » est sorti ! Le bilan arrive la semaine prochaine.`, "🚀");
-  tutEvent("release");
+  if (!plan.wait) {
+    save(); SFX.play("whoosh-short"); TAB = "releases"; render();
+    toast(`« ${rel.title} » est sorti ! Le bilan arrive la semaine prochaine.`, "🚀");
+  }
 }
 
 // ---------- Bilan de sortie (après la 1re semaine)
@@ -1635,7 +1875,9 @@ function bilanHtml(rel) {
     if (rel.type === "single" && !rel.clip) why.push([0, "Pas de clip"]);
   }
   if (rel.fatigued) why.push([0, "Sortie trop proche de la précédente"]);
-  if (rel.comp) why.push([0, `Sortie la même semaine que « ${rel.comp.title} » de ${A(rel.comp.aid).name}`]);
+  if (rel.clash) why.push([0, `Face-à-face avec « ${rel.clash.title} » de ${A(rel.clash.aid).name} (−20 %)`]);
+  else if (rel.comp) why.push([0, `Sortie la même semaine que « ${rel.comp.title} » de ${A(rel.comp.aid).name}`]);
+  if (rel.planned) why.push([1, `Sortie annoncée ${rel.planned} semaine(s) à l'avance (pré-hype)`]);
   const outlet = OUTLETS[Math.abs(rel.id.charCodeAt(0) + rel.id.charCodeAt(1)) % OUTLETS.length];
   return `<div class="center"><div class="tag acc" style="margin-bottom:10px">BILAN · 1ʳᵉ SEMAINE</div></div>
     <div class="rel" style="margin-bottom:6px"><div class="cover ${rel.type === "single" || rel.type === "etb" ? "vinyl" : ""}" style="background:${STYLE_COL[a.style]};width:64px;height:64px"><canvas class="px" data-cover="${rel.aid}"></canvas></div>
@@ -1655,17 +1897,17 @@ function bilanHtml(rel) {
 // ---------- Tournées
 const showDemand = id => { const w = W(id), r = rosterOf(id); const recent = r && (r.rel.concat(r.singles || [])).some(wk => S.week - wk < 26); const tired = Math.pow(0.6, ((r && r.showLog) || []).filter(wk => S.week - wk < 26).length); return 260 * Math.exp(w.pop / 15) * (0.6 + w.hype / 100 * 0.8) * (recent ? 1.15 : 0.8) * tired; };
 function bookShow(id, k) {
-  const r = rosterOf(id), v = VENUES.find(x => x.k === k);
+  const r = rosterOf(id), v = venuesFor().find(x => x.k === k);
   if (!r || !v || r.show || S.label.cash < v.cost || S.week - ((r.showLog || []).slice(-1)[0] ?? -99) < 4) return;
   S.label.cash -= v.cost * DIFF().exp;
   r.show = { venue: k, week: S.week + 4 };
   news("🎟️", `${A(id).name} annonce un concert : ${v.n}, ${dateLbl(S.week + 4)}.`);
 }
 function resolveShow(r) {
-  const v = VENUES.find(x => x.k === r.show.venue); r.show = null; if (!v) return null;
+  const v = venuesFor().find(x => x.k === r.show.venue); r.show = null; if (!v) return null;
   const w = W(r.id), a = A(r.id);
   const fill = clamp(showDemand(r.id) * rnd(0.85, 1.15) / v.cap, 0.05, 1);
-  const tickets = Math.round(v.cap * fill), rev = tickets * v.ticket * 0.4;
+  const tickets = Math.round(v.cap * fill), rev = tickets * v.ticket * (r.contract.d360 ? 0.55 : 0.4) + (v.k === "own" ? tickets * v.ticket * 0.2 : 0);
   r.showLog = (r.showLog || []).concat(S.week).slice(-8);
   r.energy = clamp(r.energy - 25, 0, 100);
   S.stats.venues = S.stats.venues || {};
@@ -1681,9 +1923,9 @@ function showsHtml(id) {
   const r = rosterOf(id), w = W(id);
   const dem = showDemand(id);
   return `<h3 class="sec">🎟️ Concerts</h3><div class="card">
-    ${r.show ? `<div class="flex between"><div><b>${VENUES.find(v => v.k === r.show.venue).n}</b><div class="muted" style="font-size:12px">Prévu ${dateLbl(r.show.week)}</div></div><button class="btn sm danger" data-act="cancelshow" data-id="${id}">Annuler</button></div>`
+    ${r.show ? `<div class="flex between"><div><b>${venuesFor().find(v => v.k === r.show.venue).n}</b><div class="muted" style="font-size:12px">Prévu ${dateLbl(r.show.week)}</div></div><button class="btn sm danger" data-act="cancelshow" data-id="${id}">Annuler</button></div>`
       : S.week - ((r.showLog || []).slice(-1)[0] ?? -99) < 4 ? `<p class="muted" style="margin:0">⏳ ${esc(A(id).name)} se remet de son dernier concert : réservation possible dans ${4 - (S.week - r.showLog.slice(-1)[0])} sem.</p>`
-      : VENUES.map(v => { const est = Math.min(100, Math.round(dem / v.cap * 100)); return `<div class="uprow"><div class="ic">${["🍻", "🎭", "🎪", "🏛️", "🏟️", "🏆"][v.tier]}</div><div class="ut"><b>${v.n}</b><small>${fmtN(v.cap)} places · billet ${v.ticket} € · remplissage estimé <span class="${est >= 95 ? "up" : est < 55 ? "down" : ""}">~${est} %</span></small></div><button class="btn sm ${S.label.cash >= v.cost ? "pri" : ""}" data-act="book" data-id="${id}" data-v="${v.k}" ${S.label.cash < v.cost ? "disabled" : ""}>${fmtE(v.cost)}</button></div>`; }).join("")}
+      : venuesFor().map(v => { const est = Math.min(100, Math.round(dem / v.cap * 100)); return `<div class="uprow"><div class="ic">${v.k === "own" ? "🏠" : ["🍻", "🎭", "🎪", "🏛️", "🏟️", "🏆"][v.tier]}</div><div class="ut"><b>${v.n}</b><small>${fmtN(v.cap)} places · billet ${v.ticket} € · remplissage estimé <span class="${est >= 95 ? "up" : est < 55 ? "down" : ""}">~${est} %</span></small></div><button class="btn sm ${S.label.cash >= v.cost ? "pri" : ""}" data-act="book" data-id="${id}" data-v="${v.k}" ${S.label.cash < v.cost ? "disabled" : ""}>${fmtE(v.cost)}</button></div>`; }).join("")}
     <p class="muted" style="font-size:12px;margin:10px 0 0">Le concert a lieu 4 semaines après la réservation. Remplissage selon la popularité, la hype et les sorties récentes. Trop de concerts en 6 mois lassent le public.</p></div>`;
 }
 
@@ -1978,13 +2220,13 @@ function confetti() {
 // ---------------------------------------------------------------- écran de départ
 let START = { diff: "normal", name: "", view: "home", slot: 0 };
 const NEWS_MENU = [
-  ["⚔️", "Labels rivaux", "5 labels qui signent, surenchérissent et débauchent tes artistes"],
-  ["💿", "Tracklist & direction artistique", "Choisis tes sons, le single phare, l'intro et le thème"],
-  ["📊", "Bilan de sortie", "Ventes vs prévision, note de la presse, réaction du public"],
-  ["🏟️", "Tournées", "De la petite salle au Stade de France"],
-  ["🎙️", "Médias", "Planète Rap, Booska-P, interviews, plateaux télé…"],
-  ["🎁", "Cadeaux & demandes", "Fais plaisir à tes artistes, réponds à leurs envies"],
-  ["💾", "Sauvegardes", "3 emplacements, export et import de partie"]
+  ["🗂️", "Fiche artiste en onglets", "Profil, Carrière, Live & biz, Relation"],
+  ["📅", "Calendrier & face-à-face", "Les rivaux annoncent leurs gros albums : esquive ou affronte. Programme tes sorties pour faire monter la hype"],
+  ["🏗️", "Empire du label", "Ta salle de concert, ton festival, des beatmakers maison et du merch"],
+  ["🏆", "Victoires du rap", "Cérémonie chaque fin d'année, prestige et score d'héritage après 10 ans"],
+  ["🔎", "Scouting", "Le potentiel des jeunes talents est caché tant que tu ne les observes pas"],
+  ["📜", "Contrats", "Albums dus, contrat 360 et clause de départ"],
+  ["⚔️", "Labels rivaux, DA, tournées, médias", "Toujours là depuis la v1.7"]
 ];
 let startTimer = null;
 function slotCard(n, act) {
@@ -2055,6 +2297,10 @@ const TUT = [
   { target: "new-release", title: "Ton premier single", text: () => "Les <b>singles</b> (1 son, clip, chance de buzz viral) font monter la hype sans compter dans le rythme de l'artiste. Les <b>EP / albums</b> font les ventes, et les singles déjà sortis les boostent. Lance un single maintenant.", wait: "release" },
   { target: "tab-charts", title: "Le classement live", text: () => "Chaque sortie fait monter la popularité. Regarde où se situe ton artiste dans le <b>classement live</b> du rap FR.", wait: "tab:charts" },
   { target: "tab-market", title: "Le Mercato", text: () => "Signe d'autres artistes. Commence par des <b>jeunes talents</b> et des petits rappeurs : les stars se débloquent quand ta <b>réputation</b> monte.", wait: "tab:market" },
+  { title: "La fiche artiste", text: () => "Touche un artiste pour ouvrir sa fiche. Elle est rangée en onglets : <b>Profil</b>, <b>Carrière</b> (contrat, sorties, limites), <b>Live & biz</b> (concerts, merch, médias) et <b>Relation</b> (cadeaux, demandes).", btn: "Suivant" },
+  { title: "Les labels rivaux", text: () => "5 labels te disputent les talents et surenchérissent au Mercato. Dans <b>Sorties</b>, le <b>📅 calendrier</b> montre leurs gros albums annoncés : évite la même semaine, ou affronte-les.", btn: "Suivant" },
+  { title: "Construis ton empire", text: () => "Plus tard, investis dans le label : studio, ta propre salle, un festival, des beatmakers maison, du merch. Et observe les jeunes talents avant de les signer : leur potentiel est caché.", btn: "Suivant" },
+  { title: "Les Victoires", text: () => "Chaque fin d'année, cérémonie des <b>Victoires du rap</b> : nominations, trophées et prestige. Au bout de 10 ans, ton <b>héritage</b> est noté.", btn: "Suivant" },
   { title: "À toi de jouer", text: () => "Enchaîne studio, repos, promo et scène. Respecte le rythme de chaque artiste, remplis les objectifs et vise les disques d'or, de platine… et le trône. 👑", btn: "Terminer" }
 ];
 const firstName = () => S.roster[0] ? A(S.roster[0].id).name : "ton artiste";
@@ -2101,8 +2347,26 @@ const ACT = {
   next() { nextWeek(); },
   tab(d) { if (TAB !== d.v) { TAB = d.v; SFX.play("tab-switch"); render(); $("main").scrollTop = 0; } tutEvent("tab:" + d.v); },
   settings() { openSheet(settingsHtml()); },
+  build(d) {
+    S.empire = S.empire || {}; const L = S.label;
+    if (d.v === "venue" && !S.empire.venue && L.cash >= EMPIRE.venue && L.rep >= EMPIRE.venueRep) { L.cash -= EMPIRE.venue; S.empire.venue = S.week; L.rep = clamp(L.rep + 3, 0, 100); news("🏠", `${L.name} ouvre sa propre salle de concert !`); }
+    else if (d.v === "festival" && !S.empire.festival && L.cash >= EMPIRE.festival && L.rep >= EMPIRE.festivalRep) { L.cash -= EMPIRE.festival; S.empire.festival = S.week; L.rep = clamp(L.rep + 3, 0, 100); news("🎪", `${L.name} lance son festival : première édition cet été.`); }
+    else return;
+    SFX.play("level-up"); confetti(); checkObjectives(); save(); render();
+  },
+  beats() { openSheet(beatsHtml()); },
+  beat(d) {
+    S.empire = S.empire || {}; const mine = S.empire.beats = S.empire.beats || []; const b = BEATS.find(x => x.k === d.v); if (!b) return;
+    if (mine.includes(b.k)) { S.empire.beats = mine.filter(k => k !== b.k); news("🎛️", `${b.n} quitte le label.`); SFX.play("toggle-switch-off"); }
+    else { if (mine.length >= BEAT_MAX || S.label.cash < b.sal * 8) return; S.label.cash -= b.sal * 8; mine.push(b.k); news("🎛️", `${b.n} rejoint ${S.label.name} comme beatmaker maison.`); SFX.play("confirm-unlock"); }
+    save(); updateSheet(beatsHtml()); render();
+  },
+  atab(d) { VIEW.atab = d.v; SFX.play("tab-switch"); updateSheet(artistHtml(d.id)); const sh = $(".sheet"); if (sh) sh.scrollTop = 0; },
+  merch(d) { const r = rosterOf(d.id), n = +d.v, c = (MERCH_BATCH.find(x => x[0] === n) || [0, 0])[1]; if (!r || S.label.cash < c) return; S.label.cash -= c; r.merch = r.merch || { stock: 0, sold: 0 }; r.merch.stock += n; SFX.play("coin-collect"); save(); updateSheet(artistHtml(d.id)); render(); toast(`${fmtN(n)} articles commandés.`, "👕"); },
+  neg360(d, el) { const N = window.__neg; if (!N) return; N.d360 = !N.d360; el.classList.toggle("on", N.d360); SFX.play(N.d360 ? "toggle-switch-on" : "toggle-switch-off"); const p = acceptChance(N.id, N); $("#nv-p").textContent = Math.round(p * 100) + "%"; $("#nv-m").style.width = p * 100 + "%"; },
+  scout(d) { const w = W(d.id), lv = +d.v, c = lv === 1 ? 2000 : 8000; if (S.label.cash < c || (w.scout || 0) >= lv) return; S.label.cash -= c; w.scout = lv; SFX.play("success-subtle-ping"); save(); updateSheet(profileHtml(d.id)); render(); },
   book(d) { bookShow(d.id, d.v); SFX.play("confirm-unlock"); save(); updateSheet(artistHtml(d.id)); render(); toast("Concert réservé dans 4 semaines 🎟️", "🎟️"); },
-  cancelshow(d) { const r = rosterOf(d.id); if (!r || !r.show) return; const v = VENUES.find(x => x.k === r.show.venue); S.label.cash += v.cost * 0.7; r.show = null; SFX.play("toggle-switch-off"); save(); updateSheet(artistHtml(d.id)); render(); toast("Concert annulé (70 % remboursés).", "🎟️"); },
+  cancelshow(d) { const r = rosterOf(d.id); if (!r || !r.show) return; const v = venuesFor().find(x => x.k === r.show.venue); S.label.cash += v.cost * 0.7; r.show = null; SFX.play("toggle-switch-off"); save(); updateSheet(artistHtml(d.id)); render(); toast("Concert annulé (70 % remboursés).", "🎟️"); },
   media(d) { const t = doMedia(d.id, d.v); if (!t) return; SFX.play(/−|raté|Bad buzz|polémique|dérapage/i.test(t) ? "error-soft-thud" : "success-subtle-ping"); save(); updateSheet(artistHtml(d.id)); render(); toast(t, MEDIAS.find(m => m.k === d.v).e); },
   gift(d) { const t = giveGift(d.id, d.v); if (!t) return; SFX.play("coin-collect"); save(); updateSheet(artistHtml(d.id)); render(); toast(t, "🎁"); },
   wishok(d) { const t = fulfillWish(d.id); if (!t) return; SFX.play("success-warm-chime"); save(); updateSheet(artistHtml(d.id)); render(); toast(t, "💭"); },
@@ -2112,6 +2376,7 @@ const ACT = {
   "rel-none"() { REL.sel = []; SFX.play("tap-ui-tick"); updateSheet(relHtml()); },
   "rel-lead"(d) { REL.lead = d.v; SFX.play("select-item"); updateSheet(relHtml()); },
   "rel-intro"(d) { REL.intro = d.v; SFX.play("select-item"); updateSheet(relHtml()); },
+  "rel-when"(d) { REL.when = +d.v; SFX.play("select-item"); updateSheet(relHtml()); },
   "rel-theme"(d) { REL.theme = d.v; SFX.play("select-item"); updateSheet(relHtml()); },
   cardfold(d) { const k = "card:" + d.id; if (FOLDS[k]) delete FOLDS[k]; else FOLDS[k] = 1; saveFolds(); SFX.play(FOLDS[k] ? "toggle-switch-off" : "toggle-switch-on"); render(); },
   achlist() { closeSheet(true); openSheet(achHtml()); },
@@ -2129,7 +2394,7 @@ const ACT = {
     if (d.sheet) { updateSheet(artistHtml(d.id)); render(); } else render();
     tutEvent("act:" + d.v);
   },
-  artist(d) { if (!rosterOf(d.id)) return; openSheet(artistHtml(d.id)); },
+  artist(d) { if (!rosterOf(d.id)) return; if (VIEW.atabFor !== d.id) { VIEW.atab = "profil"; VIEW.atabFor = d.id; } openSheet(artistHtml(d.id)); },
   auto(d) { const r = rosterOf(d.id); r.auto = !r.auto; SFX.play(r.auto ? "toggle-switch-on" : "toggle-switch-off"); save(); updateSheet(artistHtml(d.id)); render(); },
   fire(d) {
     const cost = Math.round(price(d.id) * 0.25);
@@ -2333,6 +2598,8 @@ document.addEventListener("input", e => {
     const N = window.__neg; N[el.dataset.k] = +el.value;
     const p = acceptChance(N.id, N);
     $("#nv-advance").textContent = fmtE(N.advance); $("#nv-royalty").textContent = N.royalty + "%"; $("#nv-years").textContent = N.years + " an(s)";
+    if ($("#nv-albums")) $("#nv-albums").textContent = N.albums;
+    if ($("#nv-clause")) $("#nv-clause").textContent = N.clause ? "×" + N.clause + " (" + fmtE(price(N.id) * N.clause) + ")" : "Aucune";
     $("#nv-p").textContent = Math.round(p * 100) + "%"; $("#nv-m").style.width = p * 100 + "%";
     const b = $('[data-act="sign"]'); if (b) { const ok = S.label.cash >= N.advance; b.disabled = !ok; b.textContent = ok ? "Proposer le contrat" : "Fonds insuffisants"; }
   } else if (k === "reln") {

@@ -13,10 +13,11 @@ Signe des rappeurs, envoie-les au studio, fais-les se reposer, gère leur image,
 - **Chaque semaine**, une activité par artiste : studio, repos, scène, promo ou quartier libre, avec des scènes pixel art animées.
 - **Le développement** des artistes : coaching, beatmakers, préparateur physique, image, mentor.
 - **Des sorties variées** : singles (clip, push TikTok, buzz viral), Empty the bin, EP et albums, avec certifications Or, Platine et Diamant.
-- **Des labels rivaux** qui signent, surenchérissent et tentent de débaucher tes artistes.
+- **Des labels rivaux** qui signent, surenchérissent, annoncent leurs gros albums et tentent de débaucher tes artistes. Programme tes sorties pour éviter (ou provoquer) le face-à-face.
+- **Ton empire** : ta salle de concert, ton festival, des beatmakers maison, du merch. Et chaque année, les **Victoires du rap**, puis un score d'héritage après 10 ans.
 - **Une vraie direction artistique** : tracklist, single phare, intro et thème, puis un bilan détaillé de chaque sortie.
 - **Des tournées** de la petite salle au Stade de France, et des **passages médias** (Planète Rap, Booska-P, télé…).
-- **Des artistes avec leurs envies** : cadeaux, fidélité, demandes de clip spécial ou de featuring.
+- **Des artistes avec leurs envies** : cadeaux, fidélité, demandes de clip spécial ou de featuring. Des contrats négociés (albums dus, 360, clause de départ) et du scouting pour dénicher les pépites.
 - **Des événements à dilemme** : clashs, plateaux télé, soirées, embrouilles, bad buzz… à toi de choisir.
 - **Un classement live** qui vit : buzz, chutes, révélations et palmarès de fin d'année.
 - **Des succès**, dont des succès rêves à débloquer avec des featurings improbables.
