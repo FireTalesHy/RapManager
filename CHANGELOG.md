@@ -1,5 +1,9 @@
 # Changelog — Rap Manager
 
+## v1.6.1 — Correctifs
+- **Créer un EP / album** ouvrait une fenêtre vide (« missing content ») : corrigé.
+- **« Petit bug d'affichage… (reading 'name') »** sur les anciennes sauvegardes : les artistes retirés du jeu sont nettoyés au chargement et ne font plus planter l'affichage.
+
 ## v1.6 — Vraies stats, dilemmes et classement vivant
 - **Popularité réelle** : la popularité de départ de ~130 artistes est calculée à partir de leurs streams Spotify quotidiens (en tant qu'artiste principal).
 - **18 événements à dilemme** qui mettent tes artistes en situation, chacun avec une scène pixel art et un écran de dénouement : clash, plateau télé polémique, soirée la veille du studio, pub pour des paris en ligne, garde à vue filmée, coup de mou, embrouille entre deux artistes du label, ghostwriter, instru de beatmaker star, fan en malaise…

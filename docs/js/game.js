@@ -92,6 +92,8 @@ function trackTitle() {
   if (Math.random() < 0.22) t += pickR(TRACK_SFX);
   return t;
 }
+// Empty the bin : sert de promo au prochain EP/album sorti dans les 12 semaines
+const etbBoost = id => { const e = W(id).etb; return e && S.week - e.week <= 12 ? 1 + Math.min(0.3, 0.035 * e.n) : 1; };
 const hasOut = r => r.rel.length > 0 || (r.singles && r.singles.length > 0);
 
 const STUDIO = [
@@ -217,7 +219,9 @@ function initWorld(d) {
   }
   S.w[d.id] = { pop: d.basePop, hype: ri(10, 40), mom: 0, plume: d.plume, hit: d.hit, pot: clamp((d.pot || clamp(Math.max(d.plume, d.hit) + ri(2, 10), 0, 99)) + (d.prom ? 6 : 0), 0, 99), promB: d.prom ? 1 : 0, cool: 0, lastRel: -99, owner: null };
 }
-const A = id => DB[id];
+// Artiste introuvable (retiré de la base) : on affiche un remplaçant au lieu de planter
+const GHOSTS = {};
+const A = id => DB[id] || GHOSTS[id] || (GHOSTS[id] = { id, name: "Artiste retiré", debut: 2020, city: "—", style: "Trap", basePop: 10, plume: 40, hit: 40, rate: 0.5, envie: 50, ego: 40, look: "", real: true, ghost: true });
 const W = id => S.w[id];
 const rosterOf = id => S.roster.find(r => r.id === id);
 
@@ -227,9 +231,25 @@ function load() {
     const raw = localStorage.getItem(SAVE_KEY); if (!raw) return false;
     S = JSON.parse(raw);
     S.gen.forEach(g => DB[g.id] = g);
+    cleanSave();
     Object.values(DB).forEach(initWorld);
     return true;
   } catch (e) { return false; }
+}
+
+// Nettoie une sauvegarde des artistes qui n'existent plus dans la base
+function cleanSave() {
+  const ok = id => !!DB[id];
+  Object.keys(S.w || {}).forEach(id => { if (!ok(id)) delete S.w[id]; });
+  S.roster = (S.roster || []).filter(r => ok(r.id));
+  S.npc = (S.npc || []).filter(r => ok(r.aid) && (!r.feat || ok(r.feat)));
+  (S.releases || []).forEach(r => { if (r.feat && !ok(r.feat)) r.feat = null; });
+  Object.keys(S.yearStats || {}).forEach(id => { if (!ok(id)) delete S.yearStats[id]; });
+  (S.palmares || []).forEach(p => { p.top = (p.top || []).filter(ok); if (p.mine && !ok(p.mine)) p.mine = null; if (p.riser && !ok(p.riser[0])) p.riser = null; if (p.faller && !ok(p.faller[0])) p.faller = null; });
+  if (S.yearBest && !ok(S.yearBest.aid)) S.yearBest = null;
+  if (S.rankList) S.rankList = S.rankList.filter(ok);
+  ["ranks", "prevRanks", "popYear"].forEach(k => { if (S[k]) Object.keys(S[k]).forEach(id => { if (!ok(id)) delete S[k][id]; }); });
+  if (S.everSigned) S.everSigned = S.everSigned.filter(ok);
 }
 
 function news(icon, text) { S.news.unshift({ i: icon, t: text, w: S.week }); S.news = S.news.slice(0, 40); }
