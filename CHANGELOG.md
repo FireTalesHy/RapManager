@@ -1,5 +1,18 @@
 # Changelog — Rap Manager
 
+## v1.7 — Labels rivaux, direction artistique et tournées
+- **Nouveau menu principal** : continuer, nouvelle partie, charger, importer, nouveautés, avec une scène animée en fond.
+- **3 emplacements de sauvegarde**, **export** (fichier + code à copier) et **import** de partie.
+- **Difficulté qui joue sur l'économie** (revenus et dépenses), avec un nouveau mode « Légende de la rue ».
+- **5 labels rivaux** : ils signent des artistes, surenchérissent au Mercato, rachètent tes artistes en fin de contrat et tentent de les débaucher. Les artistes sous contrat chez eux se rachètent plus cher. Nouvel onglet « Labels » dans le classement.
+- **Tracklist et direction artistique** : choisis tes sons, le single phare, l'intro et le thème. Un score de cohérence influence les ventes et la presse.
+- **Bilan de sortie** après la 1ʳᵉ semaine : ventes vs prévision, note de la presse sur 10, réaction du public, titre qui tourne le plus, et ce qui a marché ou non.
+- **Tournées par paliers** : petite salle, La Cigale, L'Olympia, Zénith, Accor Arena, Stade de France. Remplissage selon la popularité et la hype, salles complètes ou à moitié vides.
+- **Médias** : live Twitch, freestyle Booska-P, interview longue, Planète Rap, session live filmée, plateau télé. Chacun avec son coût, son public et son risque.
+- **Cadeaux** pour tes artistes et nouvelle stat de **fidélité** (qui compte aux renouvellements et face aux rivaux).
+- **Demandes des artistes** : clip spécial sur un son qu'ils adorent, cadeau, vacances, média, featuring rêvé. Accepte ou refuse avant qu'elles expirent.
+- Nouveaux succès de tournée : Premier Zénith, Bercy complet, Stade de France complet.
+
 ## v1.6.2 — Mises à jour fiables
 - Les fichiers du jeu sont versionnés : une mise à jour n'est plus masquée par une ancienne version gardée en cache.
 - Le numéro de version est affiché dans les Réglages.

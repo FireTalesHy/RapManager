@@ -36,6 +36,7 @@
      ovr          note globale d'un artiste     { type:"ovr", value:90, artist?:"id" }
      upgrades     améliorations au max (niv. 5) { type:"upgrades", count:6, artist?:"id" }
      year         atteindre une année de jeu    { type:"year", year:2030 }
+     venue        concert dans une salle        { type:"venue", venue:"zenith"|"bercy"|"sdf"|..., full?:true }
      sales        ventes totales du label       { type:"sales", amount:1000000 }
      all          toutes les conditions de la liste "of"
                   { type:"all", of:[ {...}, {...} ] }
@@ -112,6 +113,14 @@ window.ACHIEVEMENTS = [
   { id: "dream_kekra_lomepal", icon: "🌗", title: "Cagoule et piano", desc: "Sortir un single Kekra feat. Lomepal (ou l'inverse).", reward: 1000000,
     requires: "gold", dream: true,
     when: { type: "feat", artists: ["kekra", "lomepal"], kind: "single" } },
+
+  // ---------- Tournées ----------
+  { id: "venue_zenith", icon: "🏛️", title: "Premier Zénith", desc: "Jouer au Zénith de Paris.", reward: 40000,
+    when: { type: "venue", venue: "zenith" } },
+  { id: "venue_bercy", icon: "🏟️", title: "Bercy complet", desc: "Remplir l'Accor Arena.", reward: 250000,
+    when: { type: "venue", venue: "bercy", full: true } },
+  { id: "venue_sdf", icon: "🏆", title: "Stade de France complet", desc: "Remplir le Stade de France.", reward: 1000000,
+    when: { type: "venue", venue: "sdf", full: true } },
 
   // ---------- Business ----------
   { id: "millionaire", icon: "💰", title: "Millionnaire", desc: "Avoir 1 M€ en trésorerie.", reward: 0,
