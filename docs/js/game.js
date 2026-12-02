@@ -27,6 +27,7 @@ function fmtN(n) {
   if (n >= 1e3) return (n / 1e3).toFixed(1).replace(".", ",") + " k";
   return Math.round(n) + "";
 }
+const VERSION = "1.6.2";
 const SAVE_KEY = "rapmanager:save:v1";
 const START_YEAR = 2027;
 
@@ -1485,7 +1486,7 @@ function settingsHtml() {
     </div>
     <div class="card"><div class="flex between"><span class="muted">Label</span><b>${esc(S.label.name)}</b></div><div class="flex between mt8"><span class="muted">Difficulté</span><b>${{ easy: "Indé friendly", normal: "Normal", hard: "Hardcore" }[S.diff]}</b></div><div class="flex between mt8"><span class="muted">Artistes dans la base</span><b>${Object.keys(DB).length}</b></div></div>
     <div style="display:grid;gap:8px;margin-top:14px"><button class="btn block" data-act="retut">Revoir le tutoriel</button><button class="btn danger block" data-act="resetask">Nouvelle partie</button></div>
-    <p class="muted center" style="font-size:11.5px;margin-top:16px">Rap Manager · jeu de fan, non officiel. Stats des artistes = estimations de jeu.</p>`;
+    <p class="muted center" style="font-size:11.5px;margin-top:16px">Version ${VERSION} · Rap Manager · jeu de fan, non officiel. Stats des artistes = estimations de jeu.</p>`;
 }
 
 // ---------------------------------------------------------------- toast / confetti

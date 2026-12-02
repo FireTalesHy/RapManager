@@ -1,5 +1,9 @@
 # Changelog — Rap Manager
 
+## v1.6.2 — Mises à jour fiables
+- Les fichiers du jeu sont versionnés : une mise à jour n'est plus masquée par une ancienne version gardée en cache.
+- Le numéro de version est affiché dans les Réglages.
+
 ## v1.6.1 — Correctifs
 - **Créer un EP / album** ouvrait une fenêtre vide (« missing content ») : corrigé.
 - **« Petit bug d'affichage… (reading 'name') »** sur les anciennes sauvegardes : les artistes retirés du jeu sont nettoyés au chargement et ne font plus planter l'affichage.
